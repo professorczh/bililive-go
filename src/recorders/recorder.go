@@ -1578,6 +1578,9 @@ func (r *recorder) resetRetryLogState() {
 }
 
 func (r *recorder) getParser() parser.Parser {
+	if r.parserLock == nil {
+		return r.parser
+	}
 	r.parserLock.RLock()
 	defer r.parserLock.RUnlock()
 	return r.parser
