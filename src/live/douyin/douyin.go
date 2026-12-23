@@ -3,6 +3,7 @@ package douyin
 import (
 	"net/url"
 
+	"github.com/bililive-go/bililive-go/src/configs"
 	"github.com/bililive-go/bililive-go/src/live"
 	"github.com/bililive-go/bililive-go/src/live/internal"
 )
@@ -36,7 +37,17 @@ type Live struct {
 func (l *Live) GetInfo() (info *live.Info, err error) {
 	info, err = l.btoolsLive.GetInfo()
 	if info != nil {
-		info.AudioOnly = l.Options.AudioOnly
+		audioOnly := l.Options.AudioOnly
+		if cfg := configs.GetCurrentConfig(); cfg != nil {
+			rawURL := l.GetRawUrl()
+			for _, rm := range cfg.LiveRooms {
+				if rm.Url == rawURL {
+					audioOnly = rm.AudioOnly
+					break
+				}
+			}
+		}
+		info.AudioOnly = audioOnly
 	}
 	return info, err
 }

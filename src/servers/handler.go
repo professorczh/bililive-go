@@ -132,6 +132,59 @@ func getAllLives(writer http.ResponseWriter, r *http.Request) {
 	writeJSON(writer, lives)
 }
 
+func getLiveStream(writer http.ResponseWriter, r *http.Request) {
+	inst := instance.GetInstance(r.Context())
+	vars := mux.Vars(r)
+	liveObj, ok := inst.Lives.Get(types.LiveID(vars["id"]))
+	if !ok {
+		writeJsonWithStatusCode(writer, http.StatusNotFound, commonResp{
+			ErrNo:  http.StatusNotFound,
+			ErrMsg: fmt.Sprintf("live id: %s can not find", vars["id"]),
+		})
+		return
+	}
+	infos, err := liveObj.GetStreamInfos()
+	if err != nil {
+		writeJsonWithStatusCode(writer, http.StatusBadGateway, commonResp{
+			ErrNo:  http.StatusBadGateway,
+			ErrMsg: fmt.Sprintf("get stream infos failed: %v", err),
+		})
+		return
+	}
+	type streamItem struct {
+		URL         string `json:"url"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Quality     string `json:"quality"`
+		Format      string `json:"format"`
+		Width       int    `json:"width"`
+		Height      int    `json:"height"`
+		Bitrate     int    `json:"bitrate"`
+	}
+	out := make([]streamItem, 0, len(infos))
+	for _, s := range infos {
+		if s == nil || s.Url == nil {
+			continue
+		}
+		out = append(out, streamItem{
+			URL:         s.Url.String(),
+			Name:        s.Name,
+			Description: s.Description,
+			Quality:     s.Quality,
+			Format:      s.Format,
+			Width:       s.Width,
+			Height:      s.Height,
+			Bitrate:     s.Bitrate,
+		})
+	}
+	writeJSON(writer, map[string]interface{}{
+		"id":       vars["id"],
+		"platform": liveObj.GetPlatformCNName(),
+		"referer":  liveObj.GetRawUrl(),
+		"streams":  out,
+	})
+}
+
 func getLive(writer http.ResponseWriter, r *http.Request) {
 	inst := instance.GetInstance(r.Context())
 	vars := mux.Vars(r)
@@ -1464,6 +1517,7 @@ func getPlatformStats(writer http.ResponseWriter, r *http.Request) {
 			"is_listening": room.IsListening,
 			"quality":      room.Quality,
 			"audio_only":   room.AudioOnly,
+			"notify_only":  room.NotifyOnly,
 			"nick_name":    room.NickName,
 			"live_id":      liveId,
 			"room_config": map[string]interface{}{
@@ -2338,6 +2392,17 @@ func updateRoomConfigById(writer http.ResponseWriter, r *http.Request) {
 			ErrMsg: "更新直播间配置失败: " + err.Error(),
 		})
 		return
+	}
+
+	// Immediately reflect updated audio_only in cached live.Info so /api/lives updates without restart
+	if audioOnly, ok := updates["audio_only"].(bool); ok {
+		if liveObj, found := inst.Lives.Get(types.LiveID(liveId)); found {
+			if obj, err := inst.Cache.Get(liveObj); err == nil && obj != nil {
+				if liveInfo, ok := obj.(*live.Info); ok {
+					liveInfo.AudioOnly = audioOnly
+				}
+			}
+		}
 	}
 
 	// 如果从 NotifyOnly 切换为普通模式，检查是否正在直播并自动开始录制

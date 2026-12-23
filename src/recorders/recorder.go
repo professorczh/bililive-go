@@ -500,6 +500,17 @@ func (r *recorder) tryRecord(ctx context.Context) {
 		fileName = fileName[:len(fileName)-4] + ".ts"
 	}
 
+	// Always read latest room audio_only from current config so hot-switching takes effect immediately without restart
+	if cfg != nil {
+		rawURL := r.Live.GetRawUrl()
+		for _, rm := range cfg.LiveRooms {
+			if rm.Url == rawURL {
+				info.AudioOnly = rm.AudioOnly
+				break
+			}
+		}
+	}
+
 	if info.AudioOnly {
 		fileName = fileName[:strings.LastIndex(fileName, ".")] + ".aac"
 	}
