@@ -59,6 +59,7 @@ type DouyinClient struct {
 	onDanmaku func(username, content string)
 	onGift    func(username, giftName string, num int)
 	onLike    func(username string, count int64, total int64)
+	onRaw     func(method string, payload []byte)
 	done      chan struct{}
 	closeOnce sync.Once
 	logger    *logrus.Entry
@@ -72,6 +73,13 @@ func (c *DouyinClient) SetOnLike(fn func(username string, count int64, total int
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.onLike = fn
+}
+
+// SetOnRaw 设置原始消息回调（用于探测未知 Webcast* 消息）
+func (c *DouyinClient) SetOnRaw(fn func(method string, payload []byte)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.onRaw = fn
 }
 
 // NewDouyinClient 创建新的抖音弹幕客户端
@@ -363,6 +371,9 @@ func (c *DouyinClient) handleMessageSafe(msg *Message) {
 
 // handleMessage 处理单条消息
 func (c *DouyinClient) handleMessage(msg *Message) {
+	if c.onRaw != nil {
+		c.onRaw(msg.Method, msg.Payload)
+	}
 	switch msg.Method {
 	case "WebcastChatMessage":
 		c.handleChatMessage(msg.Payload)

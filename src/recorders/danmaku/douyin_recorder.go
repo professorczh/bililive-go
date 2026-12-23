@@ -3,6 +3,7 @@ package danmaku
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -24,6 +25,38 @@ type HeatMetricBucket struct {
 	TotalLikes int64 `json:"total_likes"`
 }
 
+// TalkSegment records one speaking interval (seconds relative to segment start).
+type TalkSegment struct {
+	StartSec float64 `json:"start_sec"`
+	EndSec   float64 `json:"end_sec"`
+}
+
+// GuestRecord stores full profile + presence + speaking timeline for one participant.
+type GuestRecord struct {
+	douyin.LinkMicParticipant
+	FirstSeenAt  string        `json:"first_seen_at"`
+	LastSeenAt   string        `json:"last_seen_at"`
+	FirstSeenSec float64       `json:"first_seen_sec"`
+	LastSeenSec  float64       `json:"last_seen_sec"`
+	TalkSegments []TalkSegment `json:"talk_segments,omitempty"`
+}
+
+// GuestsSidecar is written as <stem>_guests.json alongside .ass and _heat.json.
+type GuestsSidecar struct {
+	RoomID         string        `json:"room_id"`
+	SegmentStartAt string        `json:"segment_start_at"`
+	SegmentEndAt   string        `json:"segment_end_at"`
+	Scene          string        `json:"scene,omitempty"`
+	UILayout       int           `json:"ui_layout,omitempty"`
+	Host           *GuestRecord  `json:"host,omitempty"`
+	Guests         []GuestRecord `json:"guests"`
+}
+
+type talkOpenState struct {
+	talking  bool
+	startSec float64
+}
+
 // DouyinDanmakuRecorder 抖音弹幕录制器
 type DouyinDanmakuRecorder struct {
 	baseRecorder
@@ -32,6 +65,14 @@ type DouyinDanmakuRecorder struct {
 	client      *douyin.DouyinClient
 	heatMu      sync.Mutex
 	heatBuckets map[int64]*HeatMetricBucket
+
+	guestMu    sync.Mutex
+	realRoomID uint64
+	scene      string
+	uiLayout   int
+	hostRec    *GuestRecord
+	guestMap   map[string]*GuestRecord
+	talkState  map[string]*talkOpenState
 }
 
 // NewDouyinDanmakuRecorder 创建抖音弹幕录制器
@@ -45,6 +86,8 @@ func NewDouyinDanmakuRecorder(roomID, cookies, outputFile string, cfg configs.Da
 		roomID:      roomID,
 		cookies:     cookies,
 		heatBuckets: make(map[int64]*HeatMetricBucket),
+		guestMap:    make(map[string]*GuestRecord),
+		talkState:   make(map[string]*talkOpenState),
 	}
 }
 
@@ -73,6 +116,7 @@ func (r *DouyinDanmakuRecorder) Start(ctx context.Context) error {
 	}
 	r.client = douyin.NewDouyinClient(r.roomID, r.cookies, r.onDanmaku, onGift, r.logger)
 	r.client.SetOnLike(r.onLike)
+	r.client.SetOnRaw(r.onRawMessage)
 
 	if err := r.client.Start(ctx); err != nil {
 		assWriter.Close()
@@ -80,7 +124,7 @@ func (r *DouyinDanmakuRecorder) Start(ctx context.Context) error {
 	}
 
 	r.running = true
-	r.logger.Info("抖音弹幕录制已启动（同时监听弹幕与点赞数据）")
+	r.logger.Info("抖音弹幕录制已启动（监听弹幕、点赞与连麦嘉宾数据）")
 
 	return nil
 }
@@ -97,7 +141,228 @@ func (r *DouyinDanmakuRecorder) Stop() {
 		w.Close()
 	}
 	r.saveHeatFile()
+	r.saveGuestsFile()
 	r.logger.Infof("抖音弹幕录制已停止，共录制 %d 条弹幕", r.GetCount())
+}
+
+// onRawMessage parses LinkMic sync snapshots and SEI speaking states.
+func (r *DouyinDanmakuRecorder) onRawMessage(method string, payload []byte) {
+	switch method {
+	case "WebcastRoomDataSyncMessage":
+		snap := douyin.ParseRoomLinkMicSync(payload)
+		if snap != nil {
+			r.recordLinkMicSnapshot(time.Now(), snap)
+		}
+	case "WebcastBackupSEIMessage":
+		sei := douyin.ParseBackupSEIGrids(payload)
+		if sei != nil {
+			r.recordSEIGrids(time.Now(), sei)
+		}
+	}
+}
+
+func (r *DouyinDanmakuRecorder) recordLinkMicSnapshot(now time.Time, snap *douyin.LinkMicSyncSnapshot) {
+	if r.startAt.IsZero() {
+		return
+	}
+	relSec := round1(now.Sub(r.startAt).Seconds())
+	if relSec < 0 {
+		relSec = 0
+	}
+	tsStr := now.Format(time.RFC3339)
+
+	r.guestMu.Lock()
+	defer r.guestMu.Unlock()
+
+	if snap.RoomID != 0 {
+		r.realRoomID = snap.RoomID
+	}
+	if snap.Scene != "" {
+		r.scene = snap.Scene
+	}
+
+	for _, p := range snap.Participants {
+		if p.Role == "host" {
+			if r.hostRec == nil {
+				r.hostRec = &GuestRecord{
+					LinkMicParticipant: p,
+					FirstSeenAt:        tsStr,
+					LastSeenAt:         tsStr,
+					FirstSeenSec:       relSec,
+					LastSeenSec:        relSec,
+				}
+			} else {
+				prevTalk := r.hostRec.TalkSegments
+				prevFirstAt, prevFirstSec := r.hostRec.FirstSeenAt, r.hostRec.FirstSeenSec
+				r.hostRec.LinkMicParticipant = p
+				r.hostRec.FirstSeenAt = prevFirstAt
+				r.hostRec.FirstSeenSec = prevFirstSec
+				r.hostRec.LastSeenAt = tsStr
+				r.hostRec.LastSeenSec = relSec
+				r.hostRec.TalkSegments = prevTalk
+			}
+			continue
+		}
+
+		key := guestKey(p)
+		existing, ok := r.guestMap[key]
+		if !ok {
+			r.guestMap[key] = &GuestRecord{
+				LinkMicParticipant: p,
+				FirstSeenAt:        tsStr,
+				LastSeenAt:         tsStr,
+				FirstSeenSec:       relSec,
+				LastSeenSec:        relSec,
+			}
+			r.logger.Infof("检测到连麦嘉宾: %s (display_id=%s, user_id=%d, platform=%s)", p.Nickname, p.DisplayID, p.UserID, p.DevicePlatform)
+		} else {
+			prevTalk := existing.TalkSegments
+			prevFirstAt, prevFirstSec := existing.FirstSeenAt, existing.FirstSeenSec
+			existing.LinkMicParticipant = p
+			existing.FirstSeenAt = prevFirstAt
+			existing.FirstSeenSec = prevFirstSec
+			existing.LastSeenAt = tsStr
+			existing.LastSeenSec = relSec
+			existing.TalkSegments = prevTalk
+		}
+	}
+}
+
+func guestKey(p douyin.LinkMicParticipant) string {
+	if p.UserID != 0 {
+		return fmt.Sprintf("u:%d", p.UserID)
+	}
+	if p.SecUID != "" {
+		return "s:" + p.SecUID
+	}
+	if p.LinkMicIDStr != "" {
+		return "l:" + p.LinkMicIDStr
+	}
+	return "n:" + p.Nickname
+}
+
+func (r *DouyinDanmakuRecorder) recordSEIGrids(now time.Time, sei *douyin.SEIGridSnapshot) {
+	if r.startAt.IsZero() {
+		return
+	}
+	relSec := round1(now.Sub(r.startAt).Seconds())
+	if relSec < 0 {
+		relSec = 0
+	}
+
+	r.guestMu.Lock()
+	defer r.guestMu.Unlock()
+
+	if sei.UILayout != 0 {
+		r.uiLayout = sei.UILayout
+	}
+
+	activeUIDs := make(map[string]bool, len(sei.Grids))
+	for _, g := range sei.Grids {
+		if g.UidStr == "" {
+			continue
+		}
+		activeUIDs[g.UidStr] = true
+		st, ok := r.talkState[g.UidStr]
+		if !ok {
+			st = &talkOpenState{}
+			r.talkState[g.UidStr] = st
+		}
+		isTalking := g.Talk > 0
+		if isTalking && !st.talking {
+			st.talking = true
+			st.startSec = relSec
+		} else if !isTalking && st.talking {
+			st.talking = false
+			r.appendTalkSegmentLocked(g.UidStr, st.startSec, relSec)
+		}
+	}
+
+	// Close any talk segment whose participant left the SEI grid
+	for uid, st := range r.talkState {
+		if st.talking && !activeUIDs[uid] {
+			st.talking = false
+			r.appendTalkSegmentLocked(uid, st.startSec, relSec)
+		}
+	}
+}
+
+func (r *DouyinDanmakuRecorder) appendTalkSegmentLocked(uidStr string, startSec, endSec float64) {
+	if endSec <= startSec {
+		return
+	}
+	seg := TalkSegment{StartSec: round1(startSec), EndSec: round1(endSec)}
+	if r.hostRec != nil && r.hostRec.LinkMicIDStr == uidStr {
+		r.hostRec.TalkSegments = append(r.hostRec.TalkSegments, seg)
+		return
+	}
+	for _, g := range r.guestMap {
+		if g.LinkMicIDStr == uidStr {
+			g.TalkSegments = append(g.TalkSegments, seg)
+			return
+		}
+	}
+}
+
+func (r *DouyinDanmakuRecorder) saveGuestsFile() {
+	now := time.Now()
+	endSec := round1(now.Sub(r.startAt).Seconds())
+	if endSec < 0 {
+		endSec = 0
+	}
+
+	r.guestMu.Lock()
+	defer r.guestMu.Unlock()
+
+	if r.hostRec == nil && len(r.guestMap) == 0 {
+		return
+	}
+
+	// Flush any still-open talk segments
+	for uid, st := range r.talkState {
+		if st.talking {
+			st.talking = false
+			r.appendTalkSegmentLocked(uid, st.startSec, endSec)
+		}
+	}
+
+	guests := make([]GuestRecord, 0, len(r.guestMap))
+	for _, g := range r.guestMap {
+		guests = append(guests, *g)
+	}
+	sort.Slice(guests, func(i, j int) bool {
+		return guests[i].FirstSeenSec < guests[j].FirstSeenSec
+	})
+
+	roomStr := r.roomID
+	if r.realRoomID != 0 {
+		roomStr = fmt.Sprintf("%d", r.realRoomID)
+	}
+	sidecar := GuestsSidecar{
+		RoomID:         roomStr,
+		SegmentStartAt: r.startAt.Format(time.RFC3339),
+		SegmentEndAt:   now.Format(time.RFC3339),
+		Scene:          r.scene,
+		UILayout:       r.uiLayout,
+		Host:           r.hostRec,
+		Guests:         guests,
+	}
+
+	outPath := strings.TrimSuffix(r.outputFile, filepath.Ext(r.outputFile)) + "_guests.json"
+	data, err := json.MarshalIndent(sidecar, "", "  ")
+	if err != nil {
+		r.logger.WithError(err).Warn("序列化 _guests.json 失败")
+		return
+	}
+	if err := os.WriteFile(outPath, data, 0644); err != nil {
+		r.logger.WithError(err).Warnf("保存连麦嘉宾数据失败: %s", outPath)
+		return
+	}
+	r.logger.Infof("已保存连麦嘉宾数据: %s (嘉宾 %d 位)", outPath, len(guests))
+}
+
+func round1(v float64) float64 {
+	return float64(int64(v*10+0.5)) / 10
 }
 
 // onDanmaku 弹幕回调

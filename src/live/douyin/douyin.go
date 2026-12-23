@@ -34,7 +34,11 @@ type Live struct {
 }
 
 func (l *Live) GetInfo() (info *live.Info, err error) {
-	return l.btoolsLive.GetInfo()
+	info, err = l.btoolsLive.GetInfo()
+	if info != nil {
+		info.AudioOnly = l.Options.AudioOnly
+	}
+	return info, err
 }
 
 func (l *Live) GetStreamInfos() (us []*live.StreamUrlInfo, err error) {
