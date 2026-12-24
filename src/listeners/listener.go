@@ -2,8 +2,11 @@
 package listeners
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"sync/atomic"
 	"time"
 
@@ -243,6 +246,23 @@ func (l *listener) processInfo(info *live.Info) {
 		logInfo = "Live end"
 		// 发送结束直播提醒和录像通知
 		l.sendLiveNotification(hostName, consts.LiveStatusStop)
+		// 微博下播后自动触发 1.6 拉取完整回放母带 + 区间减法补空
+		if info.EndedLiveID != "" {
+			if cfg := configs.GetCurrentConfig(); cfg != nil {
+				if room, rErr := cfg.GetLiveRoomByUrl(l.Live.GetRawUrl()); rErr == nil && room.IsAutoReplayEnabled() {
+					endedID := info.EndedLiveID
+					endedURL := info.EndedReplayUrl
+					endedStart := info.EndedStartTime
+					endedHost := info.HostName
+					endedTitle := info.RoomName
+					platform := l.Live.GetPlatformCNName()
+					liveObj := l.Live
+					bilisentry.Go(func() {
+						triggerAutoReplay(liveObj, endedID, endedURL, endedStart, endedHost, endedTitle, platform)
+					})
+				}
+			}
+		}
 	case roomNameChangedEvt:
 		cfg := configs.GetCurrentConfig()
 		if cfg == nil {
@@ -258,4 +278,54 @@ func (l *listener) processInfo(info *live.Info) {
 		l.ed.DispatchEvent(events.NewEvent(evtTyp, l.Live))
 		applog.GetLogger().WithFields(fields).Info(logInfo)
 	}
+}
+
+type replayInfoFetcher interface {
+	FetchReplayInfo(liveID string) (replayURL string, startSec int64, host string, title string)
+}
+
+func triggerAutoReplay(liveObj live.Live, liveID, replayURL string, startSec int64, host, title, platform string) {
+	if replayURL == "" {
+		time.Sleep(15 * time.Second)
+		if f, ok := liveObj.(replayInfoFetcher); ok {
+			rURL, sSec, h, t := f.FetchReplayInfo(liveID)
+			if rURL != "" {
+				replayURL = rURL
+			}
+			if sSec > 0 && startSec == 0 {
+				startSec = sSec
+			}
+			if h != "" {
+				host = h
+			}
+			if t != "" {
+				title = t
+			}
+		}
+	}
+	if replayURL == "" {
+		applog.GetLogger().Infof("自动补回放跳过：暂未生成 replay_origin_url (live_id=%s)", liveID)
+		return
+	}
+	payload := map[string]interface{}{
+		"m3u8_url":   replayURL,
+		"host":       host,
+		"title":      title,
+		"platform":   platform,
+		"live_id":    liveID,
+		"start_unix": startSec,
+		"referer":    "https://weibo.com/l/wblive/p/show/" + liveID,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Post("http://192.168.1.6:18085/api/replay/start", "application/json", bytes.NewReader(raw))
+	if err != nil {
+		applog.GetLogger().Warnf("触发 1.6 自动补回放失败 (live_id=%s): %v", liveID, err)
+		return
+	}
+	defer resp.Body.Close()
+	applog.GetLogger().Infof("已通知 1.6 自动拉取回放母带 (live_id=%s, http=%d)", liveID, resp.StatusCode)
 }

@@ -390,6 +390,21 @@ func uidMatches(body []byte, targetUID string) bool {
 	return got == targetUID
 }
 
+// FetchReplayInfo queries show_pc_live for a finished Weibo live ID and returns replay metadata.
+func (l *Live) FetchReplayInfo(liveID string) (replayURL string, startSec int64, host string, title string) {
+	if liveID == "" {
+		return "", 0, "", ""
+	}
+	body, _, err := l.fetchShowPcLive(liveID)
+	if err != nil {
+		return "", 0, "", ""
+	}
+	return gjson.GetBytes(body, "data.replay_origin_url").String(),
+		parseWeiboStartSec(body),
+		gjson.GetBytes(body, "data.user.screenName").String(),
+		gjson.GetBytes(body, "data.title").String()
+}
+
 func (l *Live) GetInfo() (info *live.Info, err error) {
 	isUIDMode, target, err := l.parseTarget()
 	if err != nil {
@@ -426,6 +441,9 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 	activeID := l.activeLiveID
 	l.mu.Unlock()
 
+	var endedLiveID, endedReplayURL string
+	var endedStart int64
+
 	// 1. If we already locked an active live session, poll only show_pc_live until it ends.
 	if activeID != "" {
 		if body, usedCk, fErr := l.fetchShowPcLive(activeID); fErr == nil && uidMatches(body, target) {
@@ -453,6 +471,9 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 					CustomLiveId:      "weibolive/uid/" + target,
 				}, nil
 			}
+			endedLiveID = activeID
+			endedReplayURL = gjson.GetBytes(body, "data.replay_origin_url").String()
+			endedStart = parseWeiboStartSec(body)
 		}
 		l.mu.Lock()
 		l.activeLiveID = ""
@@ -521,12 +542,15 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 		return nil, tErr
 	}
 	return &live.Info{
-		Live:         l,
-		HostName:     hostName,
-		RoomName:     roomName,
-		Status:       false,
-		ApiPaidLive:  false,
-		CustomLiveId: "weibolive/uid/" + target,
+		Live:           l,
+		HostName:       hostName,
+		RoomName:       roomName,
+		Status:         false,
+		ApiPaidLive:    false,
+		EndedLiveID:    endedLiveID,
+		EndedReplayUrl: endedReplayURL,
+		EndedStartTime: endedStart,
+		CustomLiveId:   "weibolive/uid/" + target,
 	}, nil
 }
 

@@ -63,11 +63,15 @@ type Info struct {
 	AudioOnly            bool
 	NotifyOnly           bool   // 仅开播提醒模式
 	MatchMode            bool   // 比赛模式（完整录播）
+	AutoReplay           bool   // 下播后自动拉取回放母带
 	PaidLive             bool   // 付费/会员加密流（仅录弹幕）
 	ApiPaidLive          bool   // 平台 API 直接上报的付费场次（与 recorder 加密探针隔离，防共享缓存串状态）
 	DrmEncrypted         bool   // 平台明确返回 DRM 加密（无法后端拉流）
 	PlatformStartTime    int64  // 平台官方开播 Unix 秒（0 表示平台未提供）
 	ActiveLiveUrl        string // 动态直播间 URL（如微博主页模式解析出的当场直播链接）
+	EndedLiveID          string // 刚结束场次的动态 live_id（不序列化，用于下播自动触发回放母带）
+	EndedReplayUrl       string // 刚结束场次的回放 m3u8 地址（不序列化）
+	EndedStartTime       int64  // 刚结束场次的官方开播 Unix 秒（不序列化）
 	// 最近一次 API 请求的错误信息（用于前端显示错误提示）
 	LastError string
 	// 可用流列表（最近一次获取的）
@@ -102,6 +106,7 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		AudioOnly                 bool                   `json:"audio_only"`
 		NotifyOnly                bool                   `json:"notify_only"`
 		MatchMode                 bool                   `json:"match_mode,omitempty"`
+		AutoReplay                bool                   `json:"auto_replay,omitempty"`
 		PaidLive                  bool                   `json:"paid_live,omitempty"`
 		DrmEncrypted              bool                   `json:"drm_encrypted,omitempty"`
 		ActiveLiveUrl             string                 `json:"active_live_url,omitempty"`
@@ -123,6 +128,7 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		AudioOnly:                 i.AudioOnly,
 		NotifyOnly:                i.NotifyOnly,
 		MatchMode:                 i.MatchMode,
+		AutoReplay:                i.AutoReplay,
 		PaidLive:                  i.PaidLive,
 		DrmEncrypted:              i.DrmEncrypted,
 		ActiveLiveUrl:             i.ActiveLiveUrl,

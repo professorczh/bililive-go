@@ -100,13 +100,15 @@ func parseInfo(ctx context.Context, l live.Live) *live.Info {
 		info.RoomName = l.GetRawUrl()
 	}
 
-	// 设置 NotifyOnly / MatchMode 状态
+	// 设置 NotifyOnly / MatchMode / AutoReplay 状态
 	info.NotifyOnly = false
 	info.MatchMode = false
+	info.AutoReplay = false
 	if cfg := configs.GetCurrentConfig(); cfg != nil {
 		if room, err := cfg.GetLiveRoomByUrl(l.GetRawUrl()); err == nil {
 			info.NotifyOnly = room.NotifyOnly
 			info.MatchMode = room.MatchMode
+			info.AutoReplay = room.IsAutoReplayEnabled()
 		}
 	}
 
@@ -353,6 +355,7 @@ func getLive(writer http.ResponseWriter, r *http.Request) {
 		"quality":               room.Quality,
 		"audio_only":            room.AudioOnly,
 		"match_mode":            room.MatchMode,
+		"auto_replay":           room.IsAutoReplayEnabled(),
 		"active_live_url":       info.ActiveLiveUrl,
 
 		// 平台访问限制
@@ -1563,6 +1566,7 @@ func getPlatformStats(writer http.ResponseWriter, r *http.Request) {
 			"audio_only":   room.AudioOnly,
 			"notify_only":  room.NotifyOnly,
 			"match_mode":   room.MatchMode,
+			"auto_replay":  room.IsAutoReplayEnabled(),
 			"nick_name":    room.NickName,
 			"live_id":      liveId,
 			"room_config": map[string]interface{}{
@@ -2416,6 +2420,10 @@ func updateRoomConfigById(writer http.ResponseWriter, r *http.Request) {
 		if matchMode, ok := updates["match_mode"].(bool); ok {
 			room.MatchMode = matchMode
 		}
+		if autoReplay, ok := updates["auto_replay"].(bool); ok {
+			v := autoReplay
+			room.AutoReplay = &v
+		}
 		if nickName, ok := updates["nick_name"].(string); ok {
 			room.NickName = nickName
 		}
@@ -2451,6 +2459,9 @@ func updateRoomConfigById(writer http.ResponseWriter, r *http.Request) {
 				}
 				if matchMode, ok := updates["match_mode"].(bool); ok {
 					liveInfo.MatchMode = matchMode
+				}
+				if autoReplay, ok := updates["auto_replay"].(bool); ok {
+					liveInfo.AutoReplay = autoReplay
 				}
 				if notifyOnly, ok := updates["notify_only"].(bool); ok {
 					liveInfo.NotifyOnly = notifyOnly
@@ -2713,6 +2724,10 @@ func updateRoomConfig(writer http.ResponseWriter, r *http.Request) {
 		}
 		if matchMode, ok := updates["match_mode"].(bool); ok {
 			room.MatchMode = matchMode
+		}
+		if autoReplay, ok := updates["auto_replay"].(bool); ok {
+			v := autoReplay
+			room.AutoReplay = &v
 		}
 		if nickName, ok := updates["nick_name"].(string); ok {
 			room.NickName = nickName

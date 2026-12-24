@@ -1041,9 +1041,22 @@ type LiveRoom struct {
 	SchemeUrl   string       `yaml:"scheme" json:"scheme,omitempty"`
 	NotifyOnly  bool         `yaml:"notify_only,omitempty" json:"notify_only,omitempty"` // 仅开播提醒，不自动录制
 	MatchMode   bool         `yaml:"match_mode,omitempty" json:"match_mode,omitempty"`   // 比赛模式：1.6 直录完整视频 + 旁路切片
+	AutoReplay  *bool        `yaml:"auto_replay,omitempty" json:"auto_replay,omitempty"` // 下播后自动拉取回放母带（微博默认开启）
 
 	// 房间级可覆盖配置
 	OverridableConfig `yaml:",inline" json:",inline"` // 房间级配置覆盖
+}
+
+// IsAutoReplayEnabled reports whether post-stream replay backfill is enabled for this room.
+// Weibo defaults to true when unset; other platforms default to false.
+func (l *LiveRoom) IsAutoReplayEnabled() bool {
+	if l == nil {
+		return false
+	}
+	if l.AutoReplay != nil {
+		return *l.AutoReplay
+	}
+	return strings.Contains(strings.ToLower(l.Url), "weibo.com")
 }
 
 type liveRoomAlias LiveRoom
