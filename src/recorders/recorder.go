@@ -4,6 +4,7 @@ package recorders
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -243,9 +244,9 @@ type Recorder interface {
 	// 如果 parser 未启动或不支持 PID 获取，返回 0
 	GetParserPID() int
 	// IsRecording 返回当前是否正在实际录制（输出文件已有数据写入）
-	// 与 HasRecorder 不同：HasRecorder 只要 recorder 存在就返回 true（包括重试等待中），
-	// IsRecording 仅在输出文件实际写入数据后才返回 true（排除 ffmpeg 因 404 等原因秒退的情况）
 	IsRecording() bool
+	// IsPaidLive 返回当前是否处于付费/会员加密流（仅录弹幕）模式
+	IsPaidLive() bool
 	// RequestSegment 请求在下一个关键帧处分段
 	// 仅在使用 FLV 代理时有效
 	// 返回 true 表示请求已接受，false 表示不支持或请求被拒绝
@@ -327,6 +328,9 @@ type recorder struct {
 	// 当前录制文件信息
 	currentFileLock sync.RWMutex
 	currentFilePath string
+
+	// paidLive 标记当前是否处于付费/会员加密流（仅录弹幕）模式
+	paidLive atomic.Bool
 
 	// closeForRestart 标记当前 recorder 正在分段重启，run() 退出时不发送摘要。
 	// 在 CloseForRestart 中设置（早于 Close），run() 的 defer 中检查。
@@ -561,6 +565,73 @@ func (r *recorder) tryRecord(ctx context.Context) {
 
 	// StreamProbe 探测：仅对 FLV 流使用代理探测
 	// HLS 是分段 HTTP 请求协议，无法通过单一 HTTP 代理转发
+	//
+	// Paid/encrypted stream probe (Douyin member/paid live):
+	// Run a quick 3s ffmpeg audio decode test before committing to full media recording.
+	// If encrypted, switch cleanly to danmaku-only mode and re-probe every 60s until public or offline.
+	if r.Live.GetPlatformCNName() == "抖音" {
+		if ffPath, ffErr := utils.GetFFmpegPathForLive(ctx, r.Live); ffErr == nil && ffPath != "" {
+			if probeStreamEncrypted(ctx, ffPath, url.String(), streamInfo.HeadersForDownloader) {
+				r.paidLive.Store(true)
+				r.getLogger().Warn("检测到付费/会员加密流，切换为仅录弹幕模式（每 60 秒探测是否恢复公开）")
+				segStart := time.Now()
+				if resolvedConfig.DanmakuEnable {
+					r.startDanmakuRecorder(ctx, fileName, "抖音", resolvedConfig,
+						func(rid, cookies, assFile string, cfg configs.DanmakuConfig, logger *logrus.Entry) danmakuRecorder {
+							return danmaku.NewDouyinDanmakuRecorder(rid, cookies, assFile, cfg, logger)
+						})
+				}
+				windowDur := 5 * time.Minute
+				windowTimer := time.NewTimer(windowDur)
+				probeTicker := time.NewTicker(60 * time.Second)
+				func() {
+					defer windowTimer.Stop()
+					defer probeTicker.Stop()
+					for {
+						select {
+						case <-ctx.Done():
+							return
+						case <-r.stop:
+							return
+						case <-windowTimer.C:
+							return
+						case <-probeTicker.C:
+							if infoCheck, iErr := r.Live.GetInfo(); iErr == nil && infoCheck != nil && !infoCheck.Status {
+								r.getLogger().Info("付费直播间已下播，结束仅弹幕模式")
+								return
+							}
+							if sis, sErr := r.getStreamInfosForRecording(preference); sErr == nil && len(sis) > 0 {
+								if picked := r.selectPreferredStream(sis, preference); picked != nil && picked.Url != nil {
+									if !probeStreamEncrypted(ctx, ffPath, picked.Url.String(), picked.HeadersForDownloader) {
+										r.getLogger().Info("加密流已恢复公开，结束付费段并切换正常录制")
+										r.paidLive.Store(false)
+										return
+									}
+								}
+							}
+						}
+					}
+				}()
+				r.currentFileLock.RLock()
+				dmRec := r.danmakuRec
+				r.currentFileLock.RUnlock()
+				dmFile := ""
+				if dmRec != nil {
+					dmFile = dmRec.OutputFile()
+					dmRec.Stop()
+				}
+				writePaidMarkerFile(fileName, info.HostName, info.RoomName, segStart, time.Now())
+				if dmFile != "" {
+					if fi, dmErr := os.Stat(dmFile); dmErr == nil && fi.Size() > 0 {
+						r.accumulateRecordedFiles(dmFile)
+					}
+				}
+				r.lastAttemptHeldStream = true
+				return
+			}
+			r.paidLive.Store(false)
+		}
+	}
 	//
 	// 保存原始流 URL：后续代理启动后 url 变量会被替换为 localhost 代理地址（路径固定为 /stream），
 	// 但 newParser 内部通过 URL 路径判断是否为 FLV 流来选择下载器类型。
@@ -1551,6 +1622,61 @@ func (r *recorder) IsRecording() bool {
 		return fileInfo.Size() > 0
 	}
 	return false
+}
+
+func (r *recorder) IsPaidLive() bool {
+	return r.paidLive.Load()
+}
+
+func probeStreamEncrypted(ctx context.Context, ffmpegPath, streamURL string, headers map[string]string) bool {
+	pCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	args := []string{"-v", "error", "-rw_timeout", "6000000"}
+	if len(headers) > 0 {
+		var hb strings.Builder
+		for k, v := range headers {
+			hb.WriteString(k)
+			hb.WriteString(": ")
+			hb.WriteString(v)
+			hb.WriteString("\r\n")
+		}
+		args = append(args, "-headers", hb.String())
+	}
+	args = append(args, "-t", "3", "-i", streamURL, "-vn", "-f", "null", "-")
+	cmd := exec.CommandContext(pCtx, ffmpegPath, args...)
+	outBytes, err := cmd.CombinedOutput()
+	out := string(outBytes)
+	if strings.Contains(out, "Decode error rate") ||
+		strings.Contains(out, "Pulse data corrupt") ||
+		strings.Contains(out, "Number of bands") ||
+		strings.Count(out, "error while decoding") >= 3 {
+		return true
+	}
+	if err != nil && strings.Count(out, "Invalid data found") >= 3 {
+		return true
+	}
+	return false
+}
+
+func writePaidMarkerFile(mediaPath, hostName, roomName string, startAt, endAt time.Time) {
+	ext := filepath.Ext(mediaPath)
+	paidPath := strings.TrimSuffix(mediaPath, ext) + ".paid"
+	payload := map[string]interface{}{
+		"paid_live": true,
+		"host_name": hostName,
+		"room_name": roomName,
+		"start_at":  startAt.Format(time.RFC3339),
+		"end_at":    endAt.Format(time.RFC3339),
+		"reason":    "encrypted_stream",
+	}
+	data, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return
+	}
+	tmp := paidPath + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err == nil {
+		_ = os.Rename(tmp, paidPath)
+	}
 }
 
 func (r *recorder) Close() {

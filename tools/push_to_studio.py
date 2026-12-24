@@ -2,7 +2,7 @@ import os, subprocess, time, urllib.parse
 
 VIDEO_ROOT = '/mnt/mmcblk2p4/bililive-go/videos'
 UPLOAD_BASE = 'http://192.168.1.6:18085/api/upload/'
-EXTS = ('.flv', '.mp4', '.m4a', '.aac', '.mp3', '.wav', '.ts')
+EXTS = ('.flv', '.mp4', '.m4a', '.aac', '.mp3', '.wav', '.ts', '.paid')
 LOCK_FILE = '/tmp/push_to_studio.lock'
 
 if os.path.exists(LOCK_FILE) and (time.time() - os.path.getmtime(LOCK_FILE) < 600):

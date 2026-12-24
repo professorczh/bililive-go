@@ -121,6 +121,20 @@ func (m *MockRecorder) IsRecording() bool {
 	return ret0
 }
 
+// IsPaidLive mocks base method.
+func (m *MockRecorder) IsPaidLive() bool {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsPaidLive")
+	ret0, _ := ret[0].(bool)
+	return ret0
+}
+
+// IsPaidLive indicates an expected call of IsPaidLive.
+func (mr *MockRecorderMockRecorder) IsPaidLive() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsPaidLive", reflect.TypeOf((*MockRecorder)(nil).IsPaidLive))
+}
+
 // IsRecording indicates an expected call of IsRecording.
 func (mr *MockRecorderMockRecorder) IsRecording() *gomock.Call {
 	mr.mock.ctrl.T.Helper()

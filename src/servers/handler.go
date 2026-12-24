@@ -77,12 +77,19 @@ func parseInfo(ctx context.Context, l live.Live) *live.Info {
 	// 否则前一次调用的残留值会导致 recording=true + recording_preparing=true 同时返回
 	info.Recording = false
 	info.RecordingPreparing = false
+	info.PaidLive = false
 	recorderMgr := inst.RecorderManager.(recorders.Manager)
 	if recorderMgr.HasRecorder(ctx, l.GetLiveId()) {
-		if recorder, err := recorderMgr.GetRecorder(ctx, l.GetLiveId()); err == nil && recorder.IsRecording() {
-			info.Recording = true
+		if recorder, err := recorderMgr.GetRecorder(ctx, l.GetLiveId()); err == nil {
+			if recorder.IsPaidLive() {
+				info.PaidLive = true
+			} else if recorder.IsRecording() {
+				info.Recording = true
+			} else {
+				// 有 recorder 但尚未真正开始录制（例如流 URL 404 导致不断重试）
+				info.RecordingPreparing = true
+			}
 		} else {
-			// 有 recorder 但尚未真正开始录制（例如流 URL 404 导致不断重试）
 			info.RecordingPreparing = true
 		}
 	}
@@ -299,6 +306,7 @@ func getLive(writer http.ResponseWriter, r *http.Request) {
 		"listening":           info.Listening,
 		"recording":           info.Recording,
 		"recording_preparing": info.RecordingPreparing,
+		"paid_live":           info.PaidLive,
 		"live_id":             info.Live.GetLiveId(),
 		"raw_url":             info.Live.GetRawUrl(),
 		"platform":            info.Live.GetPlatformCNName(),

@@ -61,6 +61,7 @@ type Info struct {
 	CustomLiveId         string
 	AudioOnly            bool
 	NotifyOnly           bool // 仅开播提醒模式
+	PaidLive             bool // 付费/会员加密流（仅录弹幕）
 	// 最近一次 API 请求的错误信息（用于前端显示错误提示）
 	LastError string
 	// 可用流列表（最近一次获取的）
@@ -89,8 +90,12 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		Initializing              bool                   `json:"initializing"`
 		LastStartTime             string                 `json:"last_start_time,omitempty"`
 		LastStartTimeUnix         int64                  `json:"last_start_time_unix,omitempty"`
+		LastEndTime               string                 `json:"last_end_time,omitempty"`
+		LastEndTimeUnix           int64                  `json:"last_end_time_unix,omitempty"`
+		RecentSessions            []SessionRecord        `json:"recent_sessions,omitempty"`
 		AudioOnly                 bool                   `json:"audio_only"`
 		NotifyOnly                bool                   `json:"notify_only"`
+		PaidLive                  bool                   `json:"paid_live,omitempty"`
 		NickName                  string                 `json:"nick_name"`
 		LastError                 string                 `json:"last_error,omitempty"`
 		AvailableStreams          []*AvailableStreamInfo `json:"available_streams,omitempty"`
@@ -108,6 +113,7 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		Initializing:              i.Initializing,
 		AudioOnly:                 i.AudioOnly,
 		NotifyOnly:                i.NotifyOnly,
+		PaidLive:                  i.PaidLive,
 		NickName:                  i.Live.GetOptions().NickName,
 		LastError:                 i.LastError,
 		AvailableStreams:          i.AvailableStreams,
@@ -116,6 +122,13 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 	if !i.Live.GetLastStartTime().IsZero() {
 		t.LastStartTime = i.Live.GetLastStartTime().Format("2006-01-02 15:04:05")
 		t.LastStartTimeUnix = i.Live.GetLastStartTime().Unix()
+	}
+	if endT := GetLastEndTime(string(i.Live.GetLiveId())); !endT.IsZero() {
+		t.LastEndTime = endT.Format("2006-01-02 15:04:05")
+		t.LastEndTimeUnix = endT.Unix()
+	}
+	if hist := GetRecentSessions(string(i.Live.GetLiveId()), 10); len(hist) > 0 {
+		t.RecentSessions = hist
 	}
 	return json.Marshal(t)
 }
