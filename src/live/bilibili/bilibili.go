@@ -22,6 +22,7 @@ const (
 
 	roomInitUrl     = "https://api.live.bilibili.com/room/v1/Room/room_init"
 	roomApiUrl      = "https://api.live.bilibili.com/room/v1/Room/get_info"
+	roomBaseInfoUrl = "https://api.live.bilibili.com/xlive/web-room/v1/index/getRoomBaseInfo"
 	userApiUrl      = "https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room"
 	liveApiUrlv2    = "https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo"
 	appLiveApiUrlv2 = "https://api.live.bilibili.com/xlive/app-room/v2/index/getRoomPlayInfo"
@@ -43,33 +44,85 @@ func (b *builder) Build(url *url.URL) (live.Live, error) {
 
 type Live struct {
 	internal.BaseLive
-	realID string
+	realID   string
+	hostName string
 }
 
-func (l *Live) parseRealId() error {
+func (l *Live) cookieKVs() map[string]string {
+	cookieKVs := make(map[string]string)
+	if l.Options != nil && l.Options.Cookies != nil {
+		for _, item := range l.Options.Cookies.Cookies(l.Url) {
+			cookieKVs[item.Name] = item.Value
+		}
+	}
+	return cookieKVs
+}
+
+func (l *Live) fetchRoomInit() (isPaid bool, err error) {
 	paths := strings.Split(l.Url.Path, "/")
 	if len(paths) < 2 {
-		return live.ErrRoomUrlIncorrect
+		return false, live.ErrRoomUrlIncorrect
 	}
-	cookies := l.Options.Cookies.Cookies(l.Url)
-	cookieKVs := make(map[string]string)
-	for _, item := range cookies {
-		cookieKVs[item.Name] = item.Value
+	id := paths[1]
+	if l.realID != "" {
+		id = l.realID
 	}
-	resp, err := l.RequestSession.Get(roomInitUrl, live.CommonUserAgent, requests.Query("id", paths[1]), requests.Cookies(cookieKVs))
+	resp, err := l.RequestSession.Get(roomInitUrl, live.CommonUserAgent, requests.Query("id", id), requests.Cookies(l.cookieKVs()))
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return live.ErrRoomNotExist
+		return false, live.ErrRoomNotExist
 	}
 	body, err := resp.Bytes()
 	if err != nil || gjson.GetBytes(body, "code").Int() != 0 {
-		return live.ErrRoomNotExist
+		return false, live.ErrRoomNotExist
 	}
 	l.realID = gjson.GetBytes(body, "data.room_id").String()
-	return nil
+	isSp := gjson.GetBytes(body, "data.is_sp").Int()
+	specialType := gjson.GetBytes(body, "data.special_type").Int()
+	return specialType == 1 || isSp == 1, nil
+}
+
+func (l *Live) parseRealId() error {
+	_, err := l.fetchRoomInit()
+	return err
+}
+
+func (l *Live) fetchHostName() string {
+	if l.hostName != "" {
+		return l.hostName
+	}
+	// 1. Prefer getRoomBaseInfo (lower risk of 412 than get_anchor_in_room)
+	if resp, err := l.RequestSession.Get(
+		roomBaseInfoUrl,
+		live.CommonUserAgent,
+		requests.Query("room_ids", l.realID),
+		requests.Query("req_biz", "web_room_componet"),
+		requests.Cookies(l.cookieKVs()),
+	); err == nil {
+		body, rErr := resp.Bytes()
+		resp.Body.Close()
+		if rErr == nil && resp.StatusCode == http.StatusOK && gjson.GetBytes(body, "code").Int() == 0 {
+			if uname := gjson.GetBytes(body, "data.by_room_ids."+l.realID+".uname").String(); uname != "" {
+				l.hostName = uname
+				return uname
+			}
+		}
+	}
+	// 2. Fallback to get_anchor_in_room (do not fail GetInfo if rate-limited with 412)
+	if resp, err := l.RequestSession.Get(userApiUrl, live.CommonUserAgent, requests.Query("roomid", l.realID), requests.Cookies(l.cookieKVs())); err == nil {
+		body, rErr := resp.Bytes()
+		resp.Body.Close()
+		if rErr == nil && resp.StatusCode == http.StatusOK && gjson.GetBytes(body, "code").Int() == 0 {
+			if uname := gjson.GetBytes(body, "data.info.uname").String(); uname != "" {
+				l.hostName = uname
+				return uname
+			}
+		}
+	}
+	return ""
 }
 
 func (l *Live) GetInfo() (info *live.Info, err error) {
@@ -79,17 +132,12 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 			return nil, err
 		}
 	}
-	cookies := l.Options.Cookies.Cookies(l.Url)
-	cookieKVs := make(map[string]string)
-	for _, item := range cookies {
-		cookieKVs[item.Name] = item.Value
-	}
 	resp, err := l.RequestSession.Get(
 		roomApiUrl,
 		live.CommonUserAgent,
 		requests.Query("room_id", l.realID),
 		requests.Query("from", "room"),
-		requests.Cookies(cookieKVs),
+		requests.Cookies(l.cookieKVs()),
 	)
 	if err != nil {
 		return nil, err
@@ -106,30 +154,27 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 		return nil, live.ErrRoomNotExist
 	}
 
+	isLive := gjson.GetBytes(body, "data.live_status").Int() == 1
+	apiPaid := false
+	if isLive {
+		if paid, initErr := l.fetchRoomInit(); initErr == nil {
+			apiPaid = paid
+		}
+	}
+
+	hostName := l.fetchHostName()
+	if hostName == "" {
+		hostName = gjson.GetBytes(body, "data.description").String()
+	}
+
 	info = &live.Info{
-		Live:      l,
-		RoomName:  gjson.GetBytes(body, "data.title").String(),
-		Status:    gjson.GetBytes(body, "data.live_status").Int() == 1,
-		AudioOnly: l.Options.AudioOnly,
+		Live:        l,
+		HostName:    hostName,
+		RoomName:    gjson.GetBytes(body, "data.title").String(),
+		Status:      isLive,
+		AudioOnly:   l.Options.AudioOnly,
+		ApiPaidLive: apiPaid,
 	}
-
-	resp, err = l.RequestSession.Get(userApiUrl, live.CommonUserAgent, requests.Query("roomid", l.realID))
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("response code %d from user api", resp.StatusCode)
-	}
-	body, err = resp.Bytes()
-	if err != nil {
-		return nil, err
-	}
-	if gjson.GetBytes(body, "code").Int() != 0 {
-		return nil, fmt.Errorf("error code %d from user api", gjson.GetBytes(body, "code").Int())
-	}
-
-	info.HostName = gjson.GetBytes(body, "data.info.uname").String()
 	return info, nil
 }
 
@@ -139,11 +184,7 @@ func (l *Live) GetStreamInfos() (infos []*live.StreamUrlInfo, err error) {
 			return nil, err
 		}
 	}
-	cookies := l.Options.Cookies.Cookies(l.Url)
-	cookieKVs := make(map[string]string)
-	for _, item := range cookies {
-		cookieKVs[item.Name] = item.Value
-	}
+	cookieKVs := l.cookieKVs()
 
 	config := configs.GetCurrentConfig()
 	if config == nil {

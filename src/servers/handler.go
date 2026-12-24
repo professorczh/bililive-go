@@ -77,7 +77,7 @@ func parseInfo(ctx context.Context, l live.Live) *live.Info {
 	// 否则前一次调用的残留值会导致 recording=true + recording_preparing=true 同时返回
 	info.Recording = false
 	info.RecordingPreparing = false
-	info.PaidLive = false
+	info.PaidLive = info.ApiPaidLive
 	recorderMgr := inst.RecorderManager.(recorders.Manager)
 	if recorderMgr.HasRecorder(ctx, l.GetLiveId()) {
 		if recorder, err := recorderMgr.GetRecorder(ctx, l.GetLiveId()); err == nil {
@@ -100,11 +100,13 @@ func parseInfo(ctx context.Context, l live.Live) *live.Info {
 		info.RoomName = l.GetRawUrl()
 	}
 
-	// 设置 NotifyOnly 状态
+	// 设置 NotifyOnly / MatchMode 状态
 	info.NotifyOnly = false
+	info.MatchMode = false
 	if cfg := configs.GetCurrentConfig(); cfg != nil {
 		if room, err := cfg.GetLiveRoomByUrl(l.GetRawUrl()); err == nil {
 			info.NotifyOnly = room.NotifyOnly
+			info.MatchMode = room.MatchMode
 		}
 	}
 
@@ -159,19 +161,50 @@ func getLiveStream(writer http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type streamItem struct {
-		URL         string `json:"url"`
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		Quality     string `json:"quality"`
-		Format      string `json:"format"`
-		Width       int    `json:"width"`
-		Height      int    `json:"height"`
-		Bitrate     int    `json:"bitrate"`
+		URL         string            `json:"url"`
+		Name        string            `json:"name"`
+		Description string            `json:"description"`
+		Quality     string            `json:"quality"`
+		Format      string            `json:"format"`
+		Width       int               `json:"width"`
+		Height      int               `json:"height"`
+		Bitrate     int               `json:"bitrate"`
+		Headers     map[string]string `json:"headers,omitempty"`
 	}
 	out := make([]streamItem, 0, len(infos))
 	for _, s := range infos {
 		if s == nil || s.Url == nil {
 			continue
+		}
+		var hdrs map[string]string
+		if len(s.HeadersForDownloader) > 0 {
+			hdrs = make(map[string]string, len(s.HeadersForDownloader)+1)
+			for k, v := range s.HeadersForDownloader {
+				if v != "" {
+					hdrs[k] = v
+				}
+			}
+		}
+		if hdrs == nil || hdrs["Cookie"] == "" {
+			if opts := liveObj.GetOptions(); opts != nil && opts.Cookies != nil {
+				if parsedRaw, pErr := url.Parse(liveObj.GetRawUrl()); pErr == nil {
+					cks := opts.Cookies.Cookies(parsedRaw)
+					if len(cks) > 0 {
+						parts := make([]string, 0, len(cks))
+						for _, c := range cks {
+							if c.Name != "" && c.Value != "" {
+								parts = append(parts, c.Name+"="+c.Value)
+							}
+						}
+						if len(parts) > 0 {
+							if hdrs == nil {
+								hdrs = make(map[string]string, 1)
+							}
+							hdrs["Cookie"] = strings.Join(parts, "; ")
+						}
+					}
+				}
+			}
 		}
 		out = append(out, streamItem{
 			URL:         s.Url.String(),
@@ -182,6 +215,7 @@ func getLiveStream(writer http.ResponseWriter, r *http.Request) {
 			Width:       s.Width,
 			Height:      s.Height,
 			Bitrate:     s.Bitrate,
+			Headers:     hdrs,
 		})
 	}
 	writeJSON(writer, map[string]interface{}{
@@ -318,6 +352,8 @@ func getLive(writer http.ResponseWriter, r *http.Request) {
 		"effective_ffmpeg_path": resolvedConfig.FfmpegPath,
 		"quality":               room.Quality,
 		"audio_only":            room.AudioOnly,
+		"match_mode":            room.MatchMode,
+		"active_live_url":       info.ActiveLiveUrl,
 
 		// 平台访问限制
 		"platform_rate_limit":         platformRateLimit,
@@ -1526,6 +1562,7 @@ func getPlatformStats(writer http.ResponseWriter, r *http.Request) {
 			"quality":      room.Quality,
 			"audio_only":   room.AudioOnly,
 			"notify_only":  room.NotifyOnly,
+			"match_mode":   room.MatchMode,
 			"nick_name":    room.NickName,
 			"live_id":      liveId,
 			"room_config": map[string]interface{}{
@@ -2376,6 +2413,9 @@ func updateRoomConfigById(writer http.ResponseWriter, r *http.Request) {
 		if notifyOnly, ok := updates["notify_only"].(bool); ok {
 			room.NotifyOnly = notifyOnly
 		}
+		if matchMode, ok := updates["match_mode"].(bool); ok {
+			room.MatchMode = matchMode
+		}
 		if nickName, ok := updates["nick_name"].(string); ok {
 			room.NickName = nickName
 		}
@@ -2402,12 +2442,18 @@ func updateRoomConfigById(writer http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Immediately reflect updated audio_only in cached live.Info so /api/lives updates without restart
-	if audioOnly, ok := updates["audio_only"].(bool); ok {
-		if liveObj, found := inst.Lives.Get(types.LiveID(liveId)); found {
-			if obj, err := inst.Cache.Get(liveObj); err == nil && obj != nil {
-				if liveInfo, ok := obj.(*live.Info); ok {
+	// Immediately reflect updated audio_only / match_mode / notify_only in cached live.Info so /api/lives updates without restart
+	if liveObj, found := inst.Lives.Get(types.LiveID(liveId)); found {
+		if obj, err := inst.Cache.Get(liveObj); err == nil && obj != nil {
+			if liveInfo, ok := obj.(*live.Info); ok {
+				if audioOnly, ok := updates["audio_only"].(bool); ok {
 					liveInfo.AudioOnly = audioOnly
+				}
+				if matchMode, ok := updates["match_mode"].(bool); ok {
+					liveInfo.MatchMode = matchMode
+				}
+				if notifyOnly, ok := updates["notify_only"].(bool); ok {
+					liveInfo.NotifyOnly = notifyOnly
 				}
 			}
 		}
@@ -2664,6 +2710,9 @@ func updateRoomConfig(writer http.ResponseWriter, r *http.Request) {
 		}
 		if notifyOnly, ok := updates["notify_only"].(bool); ok {
 			room.NotifyOnly = notifyOnly
+		}
+		if matchMode, ok := updates["match_mode"].(bool); ok {
+			room.MatchMode = matchMode
 		}
 		if nickName, ok := updates["nick_name"].(string); ok {
 			room.NickName = nickName

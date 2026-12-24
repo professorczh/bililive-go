@@ -1040,6 +1040,7 @@ type LiveRoom struct {
 	NickName    string       `yaml:"nick_name,omitempty" json:"nick_name,omitempty"`
 	SchemeUrl   string       `yaml:"scheme" json:"scheme,omitempty"`
 	NotifyOnly  bool         `yaml:"notify_only,omitempty" json:"notify_only,omitempty"` // 仅开播提醒，不自动录制
+	MatchMode   bool         `yaml:"match_mode,omitempty" json:"match_mode,omitempty"`   // 比赛模式：1.6 直录完整视频 + 旁路切片
 
 	// 房间级可覆盖配置
 	OverridableConfig `yaml:",inline" json:",inline"` // 房间级配置覆盖

@@ -60,8 +60,11 @@ type Info struct {
 	Initializing         bool
 	CustomLiveId         string
 	AudioOnly            bool
-	NotifyOnly           bool // 仅开播提醒模式
-	PaidLive             bool // 付费/会员加密流（仅录弹幕）
+	NotifyOnly           bool   // 仅开播提醒模式
+	MatchMode            bool   // 比赛模式（完整录播）
+	PaidLive             bool   // 付费/会员加密流（仅录弹幕）
+	ApiPaidLive          bool   // 平台 API 直接上报的付费场次（与 recorder 加密探针隔离，防共享缓存串状态）
+	ActiveLiveUrl        string // 动态直播间 URL（如微博主页模式解析出的当场直播链接）
 	// 最近一次 API 请求的错误信息（用于前端显示错误提示）
 	LastError string
 	// 可用流列表（最近一次获取的）
@@ -95,7 +98,9 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		RecentSessions            []SessionRecord        `json:"recent_sessions,omitempty"`
 		AudioOnly                 bool                   `json:"audio_only"`
 		NotifyOnly                bool                   `json:"notify_only"`
+		MatchMode                 bool                   `json:"match_mode,omitempty"`
 		PaidLive                  bool                   `json:"paid_live,omitempty"`
+		ActiveLiveUrl             string                 `json:"active_live_url,omitempty"`
 		NickName                  string                 `json:"nick_name"`
 		LastError                 string                 `json:"last_error,omitempty"`
 		AvailableStreams          []*AvailableStreamInfo `json:"available_streams,omitempty"`
@@ -113,7 +118,9 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		Initializing:              i.Initializing,
 		AudioOnly:                 i.AudioOnly,
 		NotifyOnly:                i.NotifyOnly,
+		MatchMode:                 i.MatchMode,
 		PaidLive:                  i.PaidLive,
+		ActiveLiveUrl:             i.ActiveLiveUrl,
 		NickName:                  i.Live.GetOptions().NickName,
 		LastError:                 i.LastError,
 		AvailableStreams:          i.AvailableStreams,
