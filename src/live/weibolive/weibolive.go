@@ -371,6 +371,17 @@ func parseWeiboPaid(body []byte, isLive bool) bool {
 	return watchLimit > 0 || hasPayDialog
 }
 
+func parseWeiboStartSec(body []byte) int64 {
+	st := gjson.GetBytes(body, "data.startTime").Int()
+	if st <= 0 {
+		return 0
+	}
+	if st > 1_000_000_000_000 {
+		return st / 1000
+	}
+	return st
+}
+
 func uidMatches(body []byte, targetUID string) bool {
 	got := gjson.GetBytes(body, "data.user.uid").String()
 	if got == "" || targetUID == "" {
@@ -398,13 +409,14 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 		l.mu.Unlock()
 		isLive := gjson.GetBytes(body, "data.status").Int() == 1
 		return &live.Info{
-			Live:          l,
-			HostName:      gjson.GetBytes(body, "data.user.screenName").String(),
-			RoomName:      gjson.GetBytes(body, "data.title").String(),
-			Status:        isLive,
-			ApiPaidLive:   parseWeiboPaid(body, isLive),
-			ActiveLiveUrl: l.Url.String(),
-			CustomLiveId:  "weibolive/" + target,
+			Live:              l,
+			HostName:          gjson.GetBytes(body, "data.user.screenName").String(),
+			RoomName:          gjson.GetBytes(body, "data.title").String(),
+			Status:            isLive,
+			ApiPaidLive:       parseWeiboPaid(body, isLive),
+			PlatformStartTime: parseWeiboStartSec(body),
+			ActiveLiveUrl:     l.Url.String(),
+			CustomLiveId:      "weibolive/" + target,
 		}, nil
 	}
 
@@ -431,13 +443,14 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 			l.mu.Unlock()
 			if status == 1 {
 				return &live.Info{
-					Live:          l,
-					HostName:      hostName,
-					RoomName:      roomName,
-					Status:        true,
-					ApiPaidLive:   parseWeiboPaid(body, true),
-					ActiveLiveUrl: "https://weibo.com/l/wblive/p/show/" + activeID,
-					CustomLiveId:  "weibolive/uid/" + target,
+					Live:              l,
+					HostName:          hostName,
+					RoomName:          roomName,
+					Status:            true,
+					ApiPaidLive:       parseWeiboPaid(body, true),
+					PlatformStartTime: parseWeiboStartSec(body),
+					ActiveLiveUrl:     "https://weibo.com/l/wblive/p/show/" + activeID,
+					CustomLiveId:      "weibolive/uid/" + target,
 				}, nil
 			}
 		}
@@ -473,13 +486,14 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 				l.lastRoomName = roomName
 				l.mu.Unlock()
 				return &live.Info{
-					Live:          l,
-					HostName:      hostName,
-					RoomName:      roomName,
-					Status:        true,
-					ApiPaidLive:   parseWeiboPaid(body, true),
-					ActiveLiveUrl: "https://weibo.com/l/wblive/p/show/" + cand.liveID,
-					CustomLiveId:  "weibolive/uid/" + target,
+					Live:              l,
+					HostName:          hostName,
+					RoomName:          roomName,
+					Status:            true,
+					ApiPaidLive:       parseWeiboPaid(body, true),
+					PlatformStartTime: parseWeiboStartSec(body),
+					ActiveLiveUrl:     "https://weibo.com/l/wblive/p/show/" + cand.liveID,
+					CustomLiveId:      "weibolive/uid/" + target,
 				}, nil
 			}
 			l.mu.Unlock()

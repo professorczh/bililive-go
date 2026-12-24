@@ -221,13 +221,24 @@ func (l *listener) processInfo(info *live.Info) {
 	case 0:
 		isStatusChanged = false
 	case statusToTrueEvt:
-		l.Live.SetLastStartTime(time.Now())
+		baseStart := time.Now()
+		if info.PlatformStartTime > 0 {
+			nowSec := baseStart.Unix()
+			if info.PlatformStartTime <= nowSec+300 && nowSec-info.PlatformStartTime <= 48*3600 {
+				baseStart = time.Unix(info.PlatformStartTime, 0)
+			}
+		}
+		effectiveStart := live.RecordSessionStart(string(l.Live.GetLiveId()), baseStart)
+		l.Live.SetLastStartTime(effectiveStart)
 		evtTyp = LiveStart
 		logInfo = "Live Start"
 		// 发送开播提醒和录像通知
 		l.sendLiveNotification(hostName, consts.LiveStatusStart)
 
 	case statusToFalseEvt:
+		now := time.Now()
+		live.SaveLastEndTime(string(l.Live.GetLiveId()), now)
+		live.RecordSessionEnd(string(l.Live.GetLiveId()), now)
 		evtTyp = LiveEnd
 		logInfo = "Live end"
 		// 发送结束直播提醒和录像通知

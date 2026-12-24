@@ -2,6 +2,7 @@ package live
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/bililive-go/bililive-go/src/types"
 )
@@ -64,6 +65,8 @@ type Info struct {
 	MatchMode            bool   // 比赛模式（完整录播）
 	PaidLive             bool   // 付费/会员加密流（仅录弹幕）
 	ApiPaidLive          bool   // 平台 API 直接上报的付费场次（与 recorder 加密探针隔离，防共享缓存串状态）
+	DrmEncrypted         bool   // 平台明确返回 DRM 加密（无法后端拉流）
+	PlatformStartTime    int64  // 平台官方开播 Unix 秒（0 表示平台未提供）
 	ActiveLiveUrl        string // 动态直播间 URL（如微博主页模式解析出的当场直播链接）
 	// 最近一次 API 请求的错误信息（用于前端显示错误提示）
 	LastError string
@@ -100,6 +103,7 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		NotifyOnly                bool                   `json:"notify_only"`
 		MatchMode                 bool                   `json:"match_mode,omitempty"`
 		PaidLive                  bool                   `json:"paid_live,omitempty"`
+		DrmEncrypted              bool                   `json:"drm_encrypted,omitempty"`
 		ActiveLiveUrl             string                 `json:"active_live_url,omitempty"`
 		NickName                  string                 `json:"nick_name"`
 		LastError                 string                 `json:"last_error,omitempty"`
@@ -120,13 +124,23 @@ func (i *Info) MarshalJSON() ([]byte, error) {
 		NotifyOnly:                i.NotifyOnly,
 		MatchMode:                 i.MatchMode,
 		PaidLive:                  i.PaidLive,
+		DrmEncrypted:              i.DrmEncrypted,
 		ActiveLiveUrl:             i.ActiveLiveUrl,
 		NickName:                  i.Live.GetOptions().NickName,
 		LastError:                 i.LastError,
 		AvailableStreams:          i.AvailableStreams,
 		AvailableStreamsUpdatedAt: i.AvailableStreamsUpdatedAt,
 	}
-	if !i.Live.GetLastStartTime().IsZero() {
+	// Prefer platform-reported start timestamp when live and within a sane window (<=48h ago, <=5m ahead)
+	if i.Status && i.PlatformStartTime > 0 {
+		nowSec := time.Now().Unix()
+		if i.PlatformStartTime <= nowSec+300 && nowSec-i.PlatformStartTime <= 48*3600 {
+			pt := time.Unix(i.PlatformStartTime, 0)
+			t.LastStartTime = pt.Format("2006-01-02 15:04:05")
+			t.LastStartTimeUnix = i.PlatformStartTime
+		}
+	}
+	if t.LastStartTimeUnix == 0 && !i.Live.GetLastStartTime().IsZero() {
 		t.LastStartTime = i.Live.GetLastStartTime().Format("2006-01-02 15:04:05")
 		t.LastStartTimeUnix = i.Live.GetLastStartTime().Unix()
 	}

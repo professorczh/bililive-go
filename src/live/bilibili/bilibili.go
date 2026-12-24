@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hr3lxphr6j/requests"
 	"github.com/tidwall/gjson"
@@ -44,8 +45,10 @@ func (b *builder) Build(url *url.URL) (live.Live, error) {
 
 type Live struct {
 	internal.BaseLive
-	realID   string
-	hostName string
+	realID       string
+	hostName     string
+	drmCheckedAt time.Time
+	drmCached    bool
 }
 
 func (l *Live) cookieKVs() map[string]string {
@@ -58,10 +61,10 @@ func (l *Live) cookieKVs() map[string]string {
 	return cookieKVs
 }
 
-func (l *Live) fetchRoomInit() (isPaid bool, err error) {
+func (l *Live) fetchRoomInit() (isPaid bool, liveTime int64, err error) {
 	paths := strings.Split(l.Url.Path, "/")
 	if len(paths) < 2 {
-		return false, live.ErrRoomUrlIncorrect
+		return false, 0, live.ErrRoomUrlIncorrect
 	}
 	id := paths[1]
 	if l.realID != "" {
@@ -69,25 +72,59 @@ func (l *Live) fetchRoomInit() (isPaid bool, err error) {
 	}
 	resp, err := l.RequestSession.Get(roomInitUrl, live.CommonUserAgent, requests.Query("id", id), requests.Cookies(l.cookieKVs()))
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return false, live.ErrRoomNotExist
+		return false, 0, live.ErrRoomNotExist
 	}
 	body, err := resp.Bytes()
 	if err != nil || gjson.GetBytes(body, "code").Int() != 0 {
-		return false, live.ErrRoomNotExist
+		return false, 0, live.ErrRoomNotExist
 	}
 	l.realID = gjson.GetBytes(body, "data.room_id").String()
 	isSp := gjson.GetBytes(body, "data.is_sp").Int()
 	specialType := gjson.GetBytes(body, "data.special_type").Int()
-	return specialType == 1 || isSp == 1, nil
+	lt := gjson.GetBytes(body, "data.live_time").Int()
+	return specialType == 1 || isSp == 1, lt, nil
 }
 
 func (l *Live) parseRealId() error {
-	_, err := l.fetchRoomInit()
+	_, _, err := l.fetchRoomInit()
 	return err
+}
+
+func (l *Live) checkPaidDRM() bool {
+	if !l.drmCheckedAt.IsZero() && time.Since(l.drmCheckedAt) < 60*time.Second {
+		return l.drmCached
+	}
+	l.drmCheckedAt = time.Now()
+	query := fmt.Sprintf("?room_id=%s&protocol=0,1&format=0,1,2&codec=0,1&qn=10000&platform=web&ptype=8&dolby=5&panorama=1", l.realID)
+	resp, err := l.RequestSession.Get(liveApiUrlv2+query, live.CommonUserAgent, requests.Cookies(l.cookieKVs()))
+	if err != nil {
+		return l.drmCached
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return l.drmCached
+	}
+	body, err := resp.Bytes()
+	if err != nil {
+		return l.drmCached
+	}
+	playurlNode := gjson.GetBytes(body, "data.playurl_info.playurl")
+	isDRM := false
+	if !playurlNode.Exists() || playurlNode.Type == gjson.Null {
+		gjson.GetBytes(body, "data.all_special_types").ForEach(func(_, v gjson.Result) bool {
+			if v.Int() == 1 {
+				isDRM = true
+				return false
+			}
+			return true
+		})
+	}
+	l.drmCached = isDRM
+	return isDRM
 }
 
 func (l *Live) fetchHostName() string {
@@ -156,10 +193,22 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 
 	isLive := gjson.GetBytes(body, "data.live_status").Int() == 1
 	apiPaid := false
+	var liveTime int64
+	drmEncrypted := false
 	if isLive {
-		if paid, initErr := l.fetchRoomInit(); initErr == nil {
+		if paid, lt, initErr := l.fetchRoomInit(); initErr == nil {
 			apiPaid = paid
+			liveTime = lt
 		}
+		if apiPaid {
+			drmEncrypted = l.checkPaidDRM()
+		} else {
+			l.drmCached = false
+			l.drmCheckedAt = time.Time{}
+		}
+	} else {
+		l.drmCached = false
+		l.drmCheckedAt = time.Time{}
 	}
 
 	hostName := l.fetchHostName()
@@ -168,12 +217,14 @@ func (l *Live) GetInfo() (info *live.Info, err error) {
 	}
 
 	info = &live.Info{
-		Live:        l,
-		HostName:    hostName,
-		RoomName:    gjson.GetBytes(body, "data.title").String(),
-		Status:      isLive,
-		AudioOnly:   l.Options.AudioOnly,
-		ApiPaidLive: apiPaid,
+		Live:              l,
+		HostName:          hostName,
+		RoomName:          gjson.GetBytes(body, "data.title").String(),
+		Status:            isLive,
+		AudioOnly:         l.Options.AudioOnly,
+		ApiPaidLive:       apiPaid,
+		DrmEncrypted:      drmEncrypted,
+		PlatformStartTime: liveTime,
 	}
 	return info, nil
 }
