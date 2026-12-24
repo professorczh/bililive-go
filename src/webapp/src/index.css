@@ -1,10 +1,195 @@
+:root {
+  color-scheme: light dark;
+
+  --surface-bg-light: #ffffff;
+  --surface-bg-dark: #141414;
+  --surface-page-light: #f5f5f5;
+  --surface-page-dark: #000000;
+  --surface-subtle-light: #fafafa;
+  --surface-subtle-dark: #1f1f1f;
+  --surface-muted-light: #f5f5f5;
+  --surface-muted-dark: #262626;
+  --surface-hover-light: #f0f0f0;
+  --surface-hover-dark: #2c2c2c;
+  --surface-glass-light: rgba(255, 255, 255, 0.88);
+  --surface-glass-dark: rgba(31, 31, 31, 0.88);
+  --surface-active-green-light: #f6ffed;
+  --surface-active-green-dark: rgba(82, 196, 26, 0.12);
+  --border-subtle-light: #f0f0f0;
+  --border-subtle-dark: #303030;
+  --border-color-light: #e8e8e8;
+  --border-color-dark: #383838;
+  --text-primary-light: rgba(0, 0, 0, 0.85);
+  --text-primary-dark: rgba(255, 255, 255, 0.88);
+  --text-secondary-light: rgba(0, 0, 0, 0.45);
+  --text-secondary-dark: rgba(255, 255, 255, 0.55);
+  --text-regular-light: rgba(0, 0, 0, 0.65);
+  --text-regular-dark: rgba(255, 255, 255, 0.72);
+  --alert-info-bg-light: #e6f7ff;
+  --alert-info-bg-dark: rgba(24, 144, 255, 0.14);
+  --alert-info-border-light: #91d5ff;
+  --alert-info-border-dark: rgba(64, 169, 255, 0.38);
+  --alert-error-bg-light: #fff2f0;
+  --alert-error-bg-dark: rgba(255, 77, 79, 0.14);
+  --verify-card-bg-light: linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%);
+  --verify-card-bg-dark: linear-gradient(135deg, rgba(82, 196, 26, 0.14) 0%, rgba(24, 144, 255, 0.14) 100%);
+  --verify-card-border-light: #b7eb8f;
+  --verify-card-border-dark: rgba(82, 196, 26, 0.42);
+  --link-accent-light: #1890ff;
+  --link-accent-dark: #69b1ff;
+
+  --surface-bg: var(--surface-bg-light);
+  --surface-page: var(--surface-page-light);
+  --surface-subtle: var(--surface-subtle-light);
+  --surface-muted: var(--surface-muted-light);
+  --surface-hover: var(--surface-hover-light);
+  --surface-glass: var(--surface-glass-light);
+  --surface-active-green: var(--surface-active-green-light);
+  --border-subtle: var(--border-subtle-light);
+  --border-color: var(--border-color-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-regular: var(--text-regular-light);
+  --alert-info-bg: var(--alert-info-bg-light);
+  --alert-info-border: var(--alert-info-border-light);
+  --alert-error-bg: var(--alert-error-bg-light);
+  --verify-card-bg: var(--verify-card-bg-light);
+  --verify-card-border: var(--verify-card-border-light);
+  --link-accent: var(--link-accent-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-bg: var(--surface-bg-dark);
+    --surface-page: var(--surface-page-dark);
+    --surface-subtle: var(--surface-subtle-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --surface-hover: var(--surface-hover-dark);
+    --surface-glass: var(--surface-glass-dark);
+    --surface-active-green: var(--surface-active-green-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --border-color: var(--border-color-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --text-regular: var(--text-regular-dark);
+    --alert-info-bg: var(--alert-info-bg-dark);
+    --alert-info-border: var(--alert-info-border-dark);
+    --alert-error-bg: var(--alert-error-bg-dark);
+    --verify-card-bg: var(--verify-card-bg-dark);
+    --verify-card-border: var(--verify-card-border-dark);
+    --link-accent: var(--link-accent-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --surface-bg: light-dark(var(--surface-bg-light), var(--surface-bg-dark));
+    --surface-page: light-dark(var(--surface-page-light), var(--surface-page-dark));
+    --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --surface-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
+    --surface-glass: light-dark(var(--surface-glass-light), var(--surface-glass-dark));
+    --surface-active-green: light-dark(var(--surface-active-green-light), var(--surface-active-green-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --border-color: light-dark(var(--border-color-light), var(--border-color-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-regular: light-dark(var(--text-regular-light), var(--text-regular-dark));
+    --alert-info-bg: light-dark(var(--alert-info-bg-light), var(--alert-info-bg-dark));
+    --alert-info-border: light-dark(var(--alert-info-border-light), var(--alert-info-border-dark));
+    --alert-error-bg: light-dark(var(--alert-error-bg-light), var(--alert-error-bg-dark));
+    --verify-card-bg: light-dark(var(--verify-card-bg-light), var(--verify-card-bg-dark));
+    --verify-card-border: light-dark(var(--verify-card-border-light), var(--verify-card-border-dark));
+    --link-accent: light-dark(var(--link-accent-light), var(--link-accent-dark));
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --surface-bg: var(--surface-bg-dark);
+  --surface-page: var(--surface-page-dark);
+  --surface-subtle: var(--surface-subtle-dark);
+  --surface-muted: var(--surface-muted-dark);
+  --surface-hover: var(--surface-hover-dark);
+  --surface-glass: var(--surface-glass-dark);
+  --surface-active-green: var(--surface-active-green-dark);
+  --border-subtle: var(--border-subtle-dark);
+  --border-color: var(--border-color-dark);
+  --text-primary: var(--text-primary-dark);
+  --text-secondary: var(--text-secondary-dark);
+  --text-regular: var(--text-regular-dark);
+  --alert-info-bg: var(--alert-info-bg-dark);
+  --alert-info-border: var(--alert-info-border-dark);
+  --alert-error-bg: var(--alert-error-bg-dark);
+  --verify-card-bg: var(--verify-card-bg-dark);
+  --verify-card-border: var(--verify-card-border-dark);
+  --link-accent: var(--link-accent-dark);
+}
+
+:root[data-theme="light"] {
+  --surface-bg: var(--surface-bg-light);
+  --surface-page: var(--surface-page-light);
+  --surface-subtle: var(--surface-subtle-light);
+  --surface-muted: var(--surface-muted-light);
+  --surface-hover: var(--surface-hover-light);
+  --surface-glass: var(--surface-glass-light);
+  --surface-active-green: var(--surface-active-green-light);
+  --border-subtle: var(--border-subtle-light);
+  --border-color: var(--border-color-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-regular: var(--text-regular-light);
+  --alert-info-bg: var(--alert-info-bg-light);
+  --alert-info-border: var(--alert-info-border-light);
+  --alert-error-bg: var(--alert-error-bg-light);
+  --verify-card-bg: var(--verify-card-bg-light);
+  --verify-card-border: var(--verify-card-border-light);
+  --link-accent: var(--link-accent-light);
+}
+
 body {
   margin: 0;
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] .token.comment,
+:root[data-theme="dark"] .token.prolog,
+:root[data-theme="dark"] .token.doctype,
+:root[data-theme="dark"] .token.cdata {
+  color: #8b949e;
+}
+
+:root[data-theme="dark"] .token.punctuation {
+  color: #c9d1d9;
+}
+
+:root[data-theme="dark"] .token.property,
+:root[data-theme="dark"] .token.tag,
+:root[data-theme="dark"] .token.boolean,
+:root[data-theme="dark"] .token.number,
+:root[data-theme="dark"] .token.constant,
+:root[data-theme="dark"] .token.symbol,
+:root[data-theme="dark"] .token.key,
+:root[data-theme="dark"] .token.atrule {
+  color: #79c0ff;
+}
+
+:root[data-theme="dark"] .token.string,
+:root[data-theme="dark"] .token.attr-value {
+  color: #a5d6ff;
 }
 
 code {

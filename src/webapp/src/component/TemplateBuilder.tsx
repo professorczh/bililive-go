@@ -109,7 +109,7 @@ const TreeNodeComponent: React.FC<{ node: TreeNode; depth: number; maxDepth?: nu
         ) : (
           <FileOutlined style={{ color: '#1890ff', fontSize: 14 }} />
         )}
-        <span style={{ color: isFolder ? '#333' : '#666' }}>{node.name}</span>
+        <span style={{ color: isFolder ? 'var(--text-primary)' : 'var(--text-regular)' }}>{node.name}</span>
       </div>
       {isFolder && node.children && depth < maxDepth && (
         <div>
@@ -131,14 +131,14 @@ const DirectoryTreePreview: React.FC<{ paths: string[]; streamCount: number }> =
       style={{
         marginTop: 12,
         padding: '12px 16px',
-        background: '#fafafa',
+        background: 'var(--surface-subtle)',
         borderRadius: 6,
-        border: '1px solid #e8e8e8',
+        border: '1px solid var(--border-color)',
         maxHeight: 300,
         overflow: 'auto',
       }}
     >
-      <div style={{ fontSize: 12, color: '#666', marginBottom: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-regular)', marginBottom: 8 }}>
         📁 目录结构预览（含 {streamCount} 位主播的示例录制）
       </div>
       <TreeNodeComponent node={tree} depth={0} maxDepth={4} />
@@ -305,7 +305,7 @@ const TemplateBuilder: React.FC<TemplateBuilderProps> = ({
     <div>
       {/* 预设模板选择 */}
       <div style={{ marginBottom: 12 }}>
-        <div style={{ marginBottom: 8, fontSize: 12, color: '#666' }}>选择预设模板：</div>
+        <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--text-secondary)' }}>选择预设模板：</div>
         <Space wrap>
           {presets.map((preset) => (
             <Tag
@@ -330,7 +330,7 @@ const TemplateBuilder: React.FC<TemplateBuilderProps> = ({
       {/* 变量插入按钮 */}
       {(customMode || !matchedPreset) && (
         <div style={{ marginBottom: 12 }}>
-          <div style={{ marginBottom: 8, fontSize: 12, color: '#666' }}>点击插入变量：</div>
+          <div style={{ marginBottom: 8, fontSize: 12, color: 'var(--text-secondary)' }}>点击插入变量：</div>
           <Space wrap>
             {variables.map((variable) => {
               const { disabled, reason } = isVariableDisabled(variable, currentTemplate);

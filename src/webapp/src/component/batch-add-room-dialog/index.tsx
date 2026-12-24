@@ -396,7 +396,7 @@ const AddRoomDialog: React.FC<Props> = ({ visible, onClose, onSuccess }) => {
             <div style={{
               maxHeight: 300,
               overflow: 'auto',
-              border: '1px solid #f0f0f0',
+              border: '1px solid var(--border-subtle)',
               borderRadius: 6,
               padding: 8,
             }}>
@@ -427,7 +427,7 @@ const AddRoomDialog: React.FC<Props> = ({ visible, onClose, onSuccess }) => {
                       marginLeft: 22,
                       marginTop: 2,
                       padding: '2px 8px',
-                      background: '#fff2f0',
+                      background: 'var(--alert-error-bg)',
                       border: '1px solid #ffccc7',
                       borderRadius: 4,
                       fontSize: 12,

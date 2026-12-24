@@ -234,7 +234,7 @@ class EditCookieDialog extends React.Component<IProps> {
                     ) : (
                         <div style={{ marginTop: 10, padding: '8px' }}>
                             <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontSize: '15px', fontWeight: 600, color: '#262626' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
                                     请输入有效的 Cookie 字符串：
                                 </span>
                                 <Button
@@ -259,7 +259,7 @@ class EditCookieDialog extends React.Component<IProps> {
                             <Divider orientation="left" className="divider-text">
                                 获取方式指南
                             </Divider>
-                            <div style={{ fontSize: '14px', color: '#595959', lineHeight: '2' }}>
+                            <div style={{ fontSize: '14px', color: 'var(--text-regular)', lineHeight: '2' }}>
                                 <ol style={{ paddingLeft: '20px' }}>
                                     <li>在浏览器登录 <b>{Platform_cn_name}</b> 官网。</li>
                                     <li>按 <b>F12</b> 查看控制台 - <b>网络 (Network)</b>。</li>

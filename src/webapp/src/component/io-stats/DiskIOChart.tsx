@@ -106,7 +106,7 @@ const DiskIOChart: React.FC<Props> = ({ data }) => {
 
   return (
     <div className="chart-container">
-      <h4 style={{ marginBottom: 16, color: '#666' }}>磁盘读写速度</h4>
+      <h4 style={{ marginBottom: 16, color: 'var(--text-regular)' }}>磁盘读写速度</h4>
 
       {/* 数据类型筛选器 */}
       <Space style={{ marginBottom: 16 }} wrap>
@@ -130,7 +130,7 @@ const DiskIOChart: React.FC<Props> = ({ data }) => {
           data={chartData}
           margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
           <XAxis
             dataKey="time"
             tick={{ fontSize: 12 }}
@@ -155,8 +155,9 @@ const DiskIOChart: React.FC<Props> = ({ data }) => {
             }}
             labelFormatter={(label) => `时间: ${label}`}
             contentStyle={{
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              border: '1px solid #d9d9d9',
+              backgroundColor: 'var(--surface-glass)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)',
               borderRadius: 4,
             }}
           />

@@ -94,8 +94,9 @@ const GlobalTimelineChart: React.FC<{ segments: RequestStatusSegment[] }> = ({ s
                 const item = payload[0].payload;
                 return (
                   <div style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    border: '1px solid #d9d9d9',
+                    backgroundColor: 'var(--surface-glass)',
+                    border: '1px solid var(--border-color)',
+                    color: 'var(--text-primary)',
                     borderRadius: 4,
                     padding: '8px 12px',
                     fontSize: 12,
@@ -139,7 +140,7 @@ const GroupedTimelineChart: React.FC<{
     <div className="grouped-timeline">
       {groups.map(([groupName, segments]) => (
         <div key={groupName} style={{ marginBottom: 24 }}>
-          <h5 style={{ marginBottom: 8, color: '#666' }}>
+          <h5 style={{ marginBottom: 8, color: 'var(--text-regular)' }}>
             {groupType === 'live' ? '直播间' : '平台'}: {groupName}
           </h5>
           <div className="segment-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -212,7 +213,7 @@ const RequestStatusChart: React.FC<Props> = ({ data, viewMode, liveIds: _liveIds
 
   return (
     <div className="request-status-chart">
-      <h4 style={{ marginBottom: 16, color: '#666' }}>
+      <h4 style={{ marginBottom: 16, color: 'var(--text-regular)' }}>
         请求状态时间线
         <span style={{ fontSize: 12, color: '#999', marginLeft: 8 }}>
           (绿色=成功, 红色=失败)

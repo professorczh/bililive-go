@@ -33,10 +33,10 @@
 .bili-qr-section {
   flex: 0 0 220px;
   text-align: center;
-  background: #fafafa;
+  background: var(--surface-subtle);
   padding: 20px;
   border-radius: 12px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle);
 }
 
 .qr-frame {
@@ -65,7 +65,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--surface-glass);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -83,14 +83,14 @@
 
 .qr-status-text {
   font-size: 16px;
-  color: #1f1f1f;
+  color: var(--text-primary);
   font-weight: 600;
   margin-bottom: 8px;
 }
 
 .login-msg-text {
   font-size: 14px;
-  color: #595959;
+  color: var(--text-regular);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -103,10 +103,10 @@
 
 .soop-account-section {
   flex: 0 0 280px;
-  background: #fafafa;
+  background: var(--surface-subtle);
   padding: 20px;
   border-radius: 12px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--border-subtle);
 }
 
 .soop-account-status {
@@ -125,7 +125,7 @@
 }
 
 .soop-account-checkbox {
-  color: #434343;
+  color: var(--text-regular);
 }
 
 .soop-account-actions {
@@ -147,7 +147,7 @@
 .section-label {
   font-size: 15px;
   font-weight: 700;
-  color: #262626;
+  color: var(--text-primary);
   margin-bottom: 12px;
   display: flex;
   align-items: center;
@@ -162,8 +162,9 @@
   font-family:
     "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace !important;
   font-size: 13px !important;
-  background-color: #fff !important;
-  border: 1px solid #d9d9d9 !important;
+  background-color: var(--surface-bg) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-color) !important;
   transition: all 0.3s;
 }
 
@@ -177,8 +178,8 @@
 .verification-card {
   margin-top: 20px;
   border-radius: 10px;
-  border: 1px solid #b7eb8f;
-  background: linear-gradient(135deg, #f6ffed 0%, #e6f7ff 100%);
+  border: 1px solid var(--verify-card-border);
+  background: var(--verify-card-bg);
   padding: 16px;
   box-shadow: 0 2px 8px rgba(82, 196, 26, 0.1);
   min-height: 86px;
@@ -189,10 +190,10 @@
 }
 
 .verification-card.pending {
-  border: 1px dashed #d9d9d9;
-  background: #fafafa;
+  border: 1px dashed var(--border-color);
+  background: var(--surface-subtle);
   box-shadow: none;
-  color: #8c8c8c;
+  color: var(--text-secondary);
   align-items: center;
 }
 
@@ -211,13 +212,13 @@
 .user-badge {
   font-size: 16px;
   font-weight: 700;
-  color: #141414;
+  color: var(--text-primary);
 }
 
 .uid-text {
   font-size: 12px;
-  color: #8c8c8c;
-  background: #f0f0f0;
+  color: var(--text-secondary);
+  background: var(--surface-muted);
   padding: 2px 6px;
   border-radius: 4px;
   margin-left: 8px;
@@ -226,27 +227,40 @@
 /* Instructions & Alerts */
 .divider-text {
   font-size: 14px !important;
-  color: #8c8c8c !important;
+  color: var(--text-secondary) !important;
   margin: 24px 0 16px !important;
+}
+
+.divider-text::before,
+.divider-text::after {
+  border-top-color: var(--border-color) !important;
 }
 
 .info-alert {
   margin-top: 16px;
   border-radius: 10px !important;
-  border: 1px solid #91d5ff !important;
-  background: #e6f7ff !important;
+  border: 1px solid var(--alert-info-border) !important;
+  background: var(--alert-info-bg) !important;
+}
+
+.info-alert .ant-alert-message {
+  color: var(--text-primary);
+}
+
+.info-alert .ant-alert-description {
+  color: var(--text-regular);
 }
 
 .instruction-list {
   margin-top: 12px;
   padding-left: 20px;
   font-size: 14px;
-  color: #434343;
+  color: var(--text-regular);
   line-height: 2;
 }
 
 .instruction-list b {
-  color: #1890ff;
+  color: var(--link-accent);
 }
 
 /* Global button override for consistency */

@@ -131,8 +131,8 @@ const StreamListWithFilter: React.FC<StreamListWithFilterProps> = ({
         return (
             <List.Item key={index} style={{
                 padding: '6px 0',
-                borderBottom: '1px dashed #f0f0f0',
-                backgroundColor: isCurrentStream ? '#f6ffed' : undefined
+                borderBottom: '1px dashed var(--border-subtle)',
+                backgroundColor: isCurrentStream ? 'var(--surface-active-green)' : undefined
             }}>
                 <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ flexGrow: 1 }}>
@@ -168,7 +168,7 @@ const StreamListWithFilter: React.FC<StreamListWithFilterProps> = ({
                         </Space>
                         {/* 第二行：如果有 description，单独显示 */}
                         {stream.description && stream.description !== stream.quality && (
-                            <div style={{ marginTop: 4, fontSize: 12, color: '#666', paddingLeft: 8 }}>
+                            <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-secondary)', paddingLeft: 8 }}>
                                 <span style={{ fontStyle: 'italic' }}>ℹ️ {stream.description}</span>
                             </div>
                         )}
@@ -229,11 +229,11 @@ const StreamListWithFilter: React.FC<StreamListWithFilterProps> = ({
                 <div style={{
                     padding: '12px',
                     marginBottom: '12px',
-                    backgroundColor: '#fafafa',
+                    backgroundColor: 'var(--surface-subtle)',
                     borderRadius: '4px',
-                    border: '1px solid #e8e8e8'
+                    border: '1px solid var(--border-color)'
                 }}>
-                    <div style={{ marginBottom: '8px', fontWeight: 500, color: '#666' }}>
+                    <div style={{ marginBottom: '8px', fontWeight: 500, color: 'var(--text-regular)' }}>
                         🔍 流属性过滤器
                     </div>
                     <Space direction="vertical" style={{ width: '100%' }} size="small">
@@ -368,7 +368,7 @@ class LiveList extends React.Component<Props, IState> {
                 {tags.map(tag => {
                     let color = 'green';
                     if (tag === '已停止') {
-                        color = 'grey';
+                        color = 'default';
                     }
                     if (tag === '监控中') {
                         color = 'green';
@@ -1565,7 +1565,7 @@ class LiveList extends React.Component<Props, IState> {
             display: 'flex',
             alignItems: 'center',
             padding: '6px 12px',
-            borderBottom: '1px solid #f0f0f0',
+            borderBottom: '1px solid var(--border-subtle)',
             minWidth: 0,
         };
 
@@ -1573,7 +1573,7 @@ class LiveList extends React.Component<Props, IState> {
             width: '120px',
             flexShrink: 0,
             fontWeight: 500,
-            color: '#666',
+            color: 'var(--text-regular)',
         };
 
         // 获取刷新状态的显示文本和颜色
@@ -1799,7 +1799,7 @@ class LiveList extends React.Component<Props, IState> {
                                         <div style={{
                                             marginTop: 8,
                                             padding: '8px 12px',
-                                            background: '#f5f5f5',
+                                            background: 'var(--surface-muted)',
                                             borderRadius: 6,
                                             fontSize: '12px',
                                             lineHeight: '1.6',
@@ -1809,10 +1809,10 @@ class LiveList extends React.Component<Props, IState> {
                                                 <strong>流 URL：</strong>
                                                 <div style={{
                                                     fontFamily: 'monospace',
-                                                    background: '#fff',
+                                                    background: 'var(--surface-bg)',
                                                     padding: '6px 8px',
                                                     borderRadius: 4,
-                                                    border: '1px solid #e8e8e8',
+                                                    border: '1px solid var(--border-color)',
                                                     marginTop: 4,
                                                     whiteSpace: 'pre-wrap',
                                                 }}>
@@ -1824,10 +1824,10 @@ class LiveList extends React.Component<Props, IState> {
                                                     <strong>Headers：</strong>
                                                     <div style={{
                                                         fontFamily: 'monospace',
-                                                        background: '#fff',
+                                                        background: 'var(--surface-bg)',
                                                         padding: '6px 8px',
                                                         borderRadius: 4,
-                                                        border: '1px solid #e8e8e8',
+                                                        border: '1px solid var(--border-color)',
                                                         marginTop: 4,
                                                     }}>
                                                         {Object.entries(detail.recorder_status.stream_headers as Record<string, string>).map(
@@ -2001,7 +2001,7 @@ class LiveList extends React.Component<Props, IState> {
                                         dataSource={detail.conn_stats}
                                         split={false}
                                         renderItem={(item: any) => (
-                                            <List.Item style={{ padding: '6px 0', borderBottom: '1px dashed #f0f0f0' }}>
+                                            <List.Item style={{ padding: '6px 0', borderBottom: '1px dashed var(--border-subtle)' }}>
                                                 <div style={{ width: '100%' }}>
                                                     <Text strong style={{ fontSize: 13 }}>{item.host}</Text>
                                                     <div style={{ marginTop: 4 }}>
@@ -2079,9 +2079,9 @@ class LiveList extends React.Component<Props, IState> {
         return (
             <div style={{
                 margin: '8px 16px 16px',
-                border: '1px solid #d9d9d9',
+                border: '1px solid var(--border-color)',
                 borderRadius: '6px',
-                backgroundColor: '#fff',
+                backgroundColor: 'var(--surface-bg)',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
             }}>
                 <Tabs
@@ -2092,8 +2092,8 @@ class LiveList extends React.Component<Props, IState> {
                     tabBarStyle={{
                         margin: 0,
                         padding: '0 12px',
-                        backgroundColor: '#fafafa',
-                        borderBottom: '1px solid #e8e8e8',
+                        backgroundColor: 'var(--surface-subtle)',
+                        borderBottom: '1px solid var(--border-color)',
                         borderRadius: '6px 6px 0 0'
                     }}
                     onChange={(key) => {
@@ -2208,8 +2208,8 @@ class LiveList extends React.Component<Props, IState> {
                     <Tabs.TabPane tab="直播间列表" key="livelist">
                         <div style={{
                             padding: '16px 24px',
-                            backgroundColor: '#fff',
-                            borderBottom: '1px solid #e8e8e8',
+                            backgroundColor: 'var(--surface-bg)',
+                            borderBottom: '1px solid var(--border-color)',
                             marginBottom: 16,
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -2217,8 +2217,8 @@ class LiveList extends React.Component<Props, IState> {
                         }}>
                             {/* ... content ... */}
                             <div>
-                                <span style={{ fontSize: '20px', fontWeight: 600, color: 'rgba(0,0,0,0.85)', marginRight: 12 }}>直播间列表</span>
-                                <span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>Room List</span>
+                                <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', marginRight: 12 }}>直播间列表</span>
+                                <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>Room List</span>
                             </div>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                 <Tooltip title={this.state.enableListSSE
@@ -2275,16 +2275,16 @@ class LiveList extends React.Component<Props, IState> {
                     <Tabs.TabPane tab="Cookie管理" key="cookielist">
                         <div style={{
                             padding: '16px 24px',
-                            backgroundColor: '#fff',
-                            borderBottom: '1px solid #e8e8e8',
+                            backgroundColor: 'var(--surface-bg)',
+                            borderBottom: '1px solid var(--border-color)',
                             marginBottom: 16,
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center'
                         }}>
                             <div>
-                                <span style={{ fontSize: '20px', fontWeight: 600, color: 'rgba(0,0,0,0.85)', marginRight: 12 }}>Cookie管理</span>
-                                <span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>Cookie List</span>
+                                <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', marginRight: 12 }}>Cookie管理</span>
+                                <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>Cookie List</span>
                             </div>
                             <div>
                                 <EditCookieDialog key="1" ref={this.onCookieRef} refresh={this.refreshCookie} />

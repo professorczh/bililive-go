@@ -185,7 +185,7 @@ const BiliLoginPanel: React.FC<BiliLoginPanelProps> = ({ initialCookie, onCookie
                                             {loginStatus === 'expired' && '二维码已过期'}
                                         </div>
                                         {loginStatus === 'expired' && (
-                                            <div style={{ color: '#fff', fontSize: '12px', marginTop: 10, padding: '0 10px', textAlign: 'center' }}>
+                                            <div style={{ color: 'var(--text-secondary)', fontSize: '12px', marginTop: 10, padding: '0 10px', textAlign: 'center' }}>
                                                 请关闭管理界面并重新打开以刷新二维码
                                             </div>
                                         )}

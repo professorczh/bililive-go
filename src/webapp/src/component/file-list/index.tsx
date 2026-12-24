@@ -1294,7 +1294,7 @@ const FileList: React.FC = () => {
                             </Tooltip>
                         )}
                         {!record.is_folder && !record.subtitle_file && isVideoFileName(record.name) && (
-                            <span style={{ marginLeft: 6, fontSize: 11, color: '#8c8c8c', background: '#f5f5f5', padding: '1px 6px', borderRadius: 4, cursor: 'default' }}>
+                            <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--text-secondary)', background: 'var(--surface-muted)', padding: '1px 6px', borderRadius: 4, cursor: 'default' }}>
                                 无字幕
                             </span>
                         )}
@@ -1312,7 +1312,7 @@ const FileList: React.FC = () => {
                             </Tooltip>
                         )}
                         {record.uploaded && (
-                            <span style={{ marginLeft: 6, fontSize: 11, color: '#52c41a', background: '#f6ffed', padding: '1px 6px', borderRadius: 4, cursor: 'default' }}>
+                            <span style={{ marginLeft: 6, fontSize: 11, color: '#52c41a', background: 'var(--surface-active-green)', padding: '1px 6px', borderRadius: 4, cursor: 'default' }}>
                                 已上传
                             </span>
                         )}

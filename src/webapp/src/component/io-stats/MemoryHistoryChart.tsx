@@ -287,7 +287,7 @@ const MemoryHistoryChart: React.FC<Props> = ({ startTime, endTime }) => {
           data={chartData}
           margin={{ top: 10, right: showGoroutines ? 60 : 30, left: 0, bottom: 0 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
           <XAxis
             dataKey="time"
             tick={{ fontSize: 12 }}
@@ -331,8 +331,9 @@ const MemoryHistoryChart: React.FC<Props> = ({ startTime, endTime }) => {
             }}
             labelFormatter={(label) => `时间: ${label}`}
             contentStyle={{
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              border: '1px solid #d9d9d9',
+              backgroundColor: 'var(--surface-glass)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)',
               borderRadius: 4,
             }}
           />

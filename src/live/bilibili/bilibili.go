@@ -241,6 +241,22 @@ func (l *Live) GetStreamInfos() (infos []*live.StreamUrlInfo, err error) {
 		return nil, err
 	}
 
+	// Paid live DRM check: when API returns null playurl and all_special_types contains 1
+	playurlNode := gjson.GetBytes(body, "data.playurl_info.playurl")
+	if !playurlNode.Exists() || playurlNode.Type == gjson.Null {
+		isPaidSpecial := false
+		gjson.GetBytes(body, "data.all_special_types").ForEach(func(_, v gjson.Result) bool {
+			if v.Int() == 1 {
+				isPaidSpecial = true
+				return false
+			}
+			return true
+		})
+		if isPaidSpecial {
+			return nil, fmt.Errorf("该 B 站付费场次启用了 DRM 版权加密，仅支持浏览器观看，无法后端拉流录制")
+		}
+	}
+
 	// 获取所有可用流
 	infos = make([]*live.StreamUrlInfo, 0)
 

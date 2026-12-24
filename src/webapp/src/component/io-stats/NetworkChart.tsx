@@ -70,7 +70,7 @@ const NetworkChart: React.FC<Props> = ({ data }) => {
 
   return (
     <div className="chart-container">
-      <h4 style={{ marginBottom: 16, color: '#666' }}>网络下载速度</h4>
+      <h4 style={{ marginBottom: 16, color: 'var(--text-regular)' }}>网络下载速度</h4>
       <ResponsiveContainer width="100%" height={400}>
         <AreaChart
           data={chartData}
@@ -82,7 +82,7 @@ const NetworkChart: React.FC<Props> = ({ data }) => {
               <stop offset="95%" stopColor="#1890ff" stopOpacity={0.1} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
           <XAxis
             dataKey="time"
             tick={{ fontSize: 12 }}
@@ -107,8 +107,9 @@ const NetworkChart: React.FC<Props> = ({ data }) => {
             }}
             labelFormatter={(label) => `时间: ${label}`}
             contentStyle={{
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              border: '1px solid #d9d9d9',
+              backgroundColor: 'var(--surface-glass)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)',
               borderRadius: 4,
             }}
           />
