@@ -109,16 +109,16 @@ Is In Container: ${inContainer ? "是" : "否"}${extra}${launcherInfo}
             <div>
                 <div style={{
                     padding: '16px 24px',
-                    backgroundColor: '#fff',
-                    borderBottom: '1px solid #e8e8e8',
+                    backgroundColor: 'var(--surface-bg)',
+                    borderBottom: '1px solid var(--border-color)',
                     marginBottom: 16,
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center'
                 }}>
                     <div>
-                        <span style={{ fontSize: '20px', fontWeight: 600, color: 'rgba(0,0,0,0.85)', marginRight: 12 }}>系统状态</span>
-                        <span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>System Info</span>
+                        <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', marginRight: 12 }}>系统状态</span>
+                        <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>System Info</span>
                     </div>
                 </div>
                 <Descriptions bordered>

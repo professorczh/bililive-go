@@ -1173,7 +1173,7 @@ const PlatformSettings: React.FC<{
                 <Badge
                   count={platform.listening_count}
                   showZero
-                  style={{ backgroundColor: '#f0f0f0', color: 'rgba(0,0,0,0.45)', boxShadow: '0 0 0 1px #d9d9d9 inset' }}
+                  style={{ backgroundColor: 'var(--surface-muted)', color: 'var(--text-secondary)', boxShadow: '0 0 0 1px var(--border-color) inset' }}
                 >
                   <Tag color="success">监控中</Tag>
                 </Badge>
@@ -2306,7 +2306,9 @@ const ConfigInfo: React.FC = () => {
         style={{
           fontFamily: '"Fira code", "Fira Mono", monospace',
           fontSize: 14,
-          border: '1px solid #d9d9d9',
+          backgroundColor: 'var(--surface-subtle)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--border-color)',
           borderRadius: 4,
           minHeight: 400
         }}

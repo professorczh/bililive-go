@@ -94,7 +94,9 @@ func initMux(ctx context.Context) *mux.Router {
 	apiRoute.HandleFunc("/lives/{id}/switchStream", switchStreamHandler).Methods("POST") // 切换流设置（需要请求体，必须在通配符之前）
 	apiRoute.HandleFunc("/lives/{id}/startRecord", startRecordDirect).Methods("POST")   // 直接启动录制（适用于 NotifyOnly 房间）
 	apiRoute.HandleFunc("/lives/{id}/stopRecord", stopRecordDirect).Methods("POST")     // 直接停止录制
-	apiRoute.HandleFunc("/lives/{id}/{action}", parseLiveAction).Methods("GET")          // 通配符路由必须放在最后
+	apiRoute.HandleFunc("/lives/{id}/stream", getLiveStream).Methods("GET")                // 获取当前真实流地址（供 mpv 预览）
+	apiRoute.HandleFunc("/lives/{id}/danmaku/stream", streamLiveDanmaku).Methods("GET")    // 实时弹幕 SSE 流（按需连接，不依赖录制）
+	apiRoute.HandleFunc("/lives/{id}/{action}", parseLiveAction).Methods("GET")            // 通配符路由必须放在最后
 	apiRoute.HandleFunc("/file/{path:.*}", getFileInfo).Methods("GET")
 	apiRoute.HandleFunc("/file/{path:.*}", renameFile).Methods("PUT")
 	apiRoute.HandleFunc("/file/{path:.*}", deleteFile).Methods("DELETE")

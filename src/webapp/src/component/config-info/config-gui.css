@@ -3,15 +3,15 @@
 /* 设置页面容器 */
 .config-gui-container {
   padding: 0;
-  background: #f5f5f5;
+  background: var(--surface-page);
   min-height: 100%;
 }
 
 /* 设置页面头部 */
 .config-gui-header {
   padding: 16px 24px;
-  background-color: #fff;
-  border-bottom: 1px solid #e8e8e8;
+  background-color: var(--surface-bg);
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -20,13 +20,13 @@
 .config-gui-title {
   font-size: 20px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-primary);
   margin-right: 12px;
 }
 
 .config-gui-subtitle {
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-secondary);
 }
 
 /* 模式切换标签 */
@@ -37,7 +37,7 @@
 /* 设置内容区域 */
 .config-content {
   padding: 16px;
-  background: #fff;
+  background: var(--surface-bg);
   margin: 16px;
   border-radius: 4px;
 }
@@ -50,10 +50,10 @@
 .config-section-title {
   font-size: 16px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-primary);
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border-color);
 }
 
 /* 设置项样式 */
@@ -61,7 +61,7 @@
   display: flex;
   align-items: flex-start;
   padding: 12px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .config-item:last-child {
@@ -72,7 +72,7 @@
   width: 200px;
   flex-shrink: 0;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text-primary);
   padding-top: 4px;
 }
 
@@ -89,14 +89,14 @@
 
 .config-item-description {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-secondary);
 }
 
 /* 实际生效值显示 */
 .config-effective-value {
   font-size: 12px;
-  color: #1890ff;
-  background: #e6f7ff;
+  color: #4096ff;
+  background: rgba(24, 144, 255, 0.12);
   padding: 2px 8px;
   border-radius: 4px;
   display: inline-flex;
@@ -127,9 +127,9 @@
 
 /* 移除未读红点样式，改用更柔和的数字显示 */
 .ant-badge-count {
-  background: #f0f0f0 !important;
-  color: rgba(0, 0, 0, 0.45) !important;
-  box-shadow: 0 0 0 1px #d9d9d9 inset !important;
+  background: var(--surface-muted) !important;
+  color: var(--text-secondary) !important;
+  box-shadow: 0 0 0 1px var(--border-color) inset !important;
   min-width: 16px;
   height: 16px;
   line-height: 16px;
@@ -142,27 +142,27 @@
 }
 
 .inheritance-indicator.global {
-  background: #f6ffed;
+  background: rgba(82, 196, 26, 0.14);
   color: #52c41a;
-  border: 1px solid #b7eb8f;
+  border: 1px solid rgba(82, 196, 26, 0.4);
 }
 
 .inheritance-indicator.platform {
-  background: #fff7e6;
+  background: rgba(250, 140, 22, 0.14);
   color: #fa8c16;
-  border: 1px solid #ffd591;
+  border: 1px solid rgba(250, 140, 22, 0.4);
 }
 
 .inheritance-indicator.room {
-  background: #e6f7ff;
-  color: #1890ff;
-  border: 1px solid #91d5ff;
+  background: rgba(24, 144, 255, 0.14);
+  color: #4096ff;
+  border: 1px solid rgba(24, 144, 255, 0.4);
 }
 
 .inheritance-indicator.default {
-  background: #f0f0f0;
-  color: rgba(0, 0, 0, 0.65);
-  border: 1px solid #d9d9d9;
+  background: var(--surface-muted);
+  color: var(--text-regular);
+  border: 1px solid var(--border-color);
 }
 
 .inheritance-indicator-link {
@@ -171,13 +171,13 @@
 }
 
 .inheritance-indicator-link:hover {
-  color: #096dd9;
+  color: #4096ff;
 }
 
 /* 平台设置卡片 */
 .platform-card {
   margin-bottom: 16px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -187,13 +187,13 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fafafa;
-  border-bottom: 1px solid #e8e8e8;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border-color);
   cursor: pointer;
 }
 
 .platform-card-header:hover {
-  background: #f0f0f0;
+  background: var(--surface-hover);
 }
 
 .platform-card-title {
@@ -209,7 +209,7 @@
 
 .platform-room-count {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-secondary);
 }
 
 .platform-card-body {
@@ -223,7 +223,7 @@
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 4px;
-  background: #fafafa;
+  background: var(--surface-subtle);
   margin-bottom: 8px;
 }
 
@@ -232,7 +232,7 @@
 }
 
 .room-list-item:hover {
-  background: #f0f0f0;
+  background: var(--surface-hover);
 }
 
 .room-list-item-info {
@@ -247,21 +247,21 @@
 
 .room-list-item-url {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-secondary);
 }
 
 .room-list-item-link {
   cursor: pointer;
-  color: #1890ff;
+  color: #4096ff;
 }
 
 .room-list-item-link:hover {
-  color: #40a9ff;
+  color: #69b1ff;
 }
 
 /* 通知服务设置 */
 .notify-section {
-  background: #fafafa;
+  background: var(--surface-subtle);
   padding: 16px;
   border-radius: 8px;
   margin-bottom: 16px;
@@ -298,8 +298,8 @@
 
 /* 左侧导航样式 */
 .config-nav-menu {
-  background: #fff;
-  border-right: 1px solid #e8e8e8;
+  background: var(--surface-bg);
+  border-right: 1px solid var(--border-color);
   height: 100%;
 }
 
@@ -316,7 +316,7 @@
 .config-empty-state {
   text-align: center;
   padding: 48px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-secondary);
 }
 
 /* 加载状态 */

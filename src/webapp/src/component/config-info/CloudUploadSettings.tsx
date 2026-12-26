@@ -291,7 +291,7 @@ const FileProcessingPreview: React.FC<{ config: any }> = ({ config }) => {
     <Card
       size="small"
       title={<><FileOutlined /> 文件处理预览</>}
-      style={{ marginBottom: 16, background: '#fafafa' }}
+      style={{ marginBottom: 16, background: 'var(--surface-subtle)' }}
     >
       <Descriptions column={1} size="small" labelStyle={{ width: 100 }}>
         <Descriptions.Item label={<><UploadOutlined /> 上传文件</>}>

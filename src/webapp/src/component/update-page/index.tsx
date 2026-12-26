@@ -598,7 +598,7 @@ const UpdatePage: React.FC = () => {
                     maxHeight: 200,
                     overflow: 'auto',
                     padding: '12px',
-                    background: '#f5f5f5',
+                    background: 'var(--surface-muted)',
                     borderRadius: '4px',
                     whiteSpace: 'pre-wrap'
                   }}

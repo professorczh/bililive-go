@@ -104,11 +104,17 @@ func (a *BaseLive) GetRawUrl() string {
 }
 
 func (a *BaseLive) GetLastStartTime() time.Time {
+	if a.LastStartTime.IsZero() {
+		if saved := getPersistedLastStartTime(string(a.LiveId)); !saved.IsZero() {
+			a.LastStartTime = saved
+		}
+	}
 	return a.LastStartTime
 }
 
-func (a *BaseLive) SetLastStartTime(time time.Time) {
-	a.LastStartTime = time
+func (a *BaseLive) SetLastStartTime(t time.Time) {
+	a.LastStartTime = t
+	savePersistedLastStartTime(string(a.LiveId), t)
 }
 
 func (a *BaseLive) GetOptions() *live.Options {

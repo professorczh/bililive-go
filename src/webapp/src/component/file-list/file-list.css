@@ -95,7 +95,7 @@
 }
 
 .file-table-row:hover {
-    background-color: #fafafa;
+    background-color: var(--surface-subtle);
 }
 
 .file-name-cell {
@@ -120,11 +120,11 @@
 }
 
 .action-btn.danger:hover {
-    background-color: #fff1f0;
+    background-color: rgba(255, 77, 79, 0.12);
 }
 
 .action-btn:hover {
-    background-color: #f0f7ff;
+    background-color: rgba(24, 144, 255, 0.12);
 }
 
 .action-btn:focus,
@@ -134,13 +134,13 @@
 }
 
 .ant-table-wrapper {
-    background: #fff;
+    background: var(--surface-bg);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .ant-table-thead>tr>th {
-    background: #fafafa !important;
+    background: var(--surface-subtle) !important;
     font-weight: 600 !important;
 }
 

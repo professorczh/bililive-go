@@ -1,6 +1,6 @@
 import React from 'react';
 import { HashRouter as Router, Link } from 'react-router-dom';
-import { Layout, Menu, Button } from 'antd';
+import { Layout, Menu, Button, Tooltip } from 'antd';
 import {
     MonitorOutlined,
     UnorderedListOutlined,
@@ -13,9 +13,12 @@ import {
     LineChartOutlined,
     CloudUploadOutlined,
     CalendarOutlined,
-    CommentOutlined
+    CommentOutlined,
+    SunOutlined,
+    MoonOutlined
 } from '@ant-design/icons';
 import './layout.css';
+import { ColorScheme } from '../../utils/theme';
 
 const { Header, Content, Sider } = Layout;
 // 功能开关：IO 统计（开发中，设为 false 隐藏 UI）
@@ -23,6 +26,9 @@ const ENABLE_IO_STATS_UI = false;
 
 interface Props {
     children?: React.ReactNode;
+    colorScheme: ColorScheme;
+    isSystemDefault: boolean;
+    onToggleTheme: () => void;
 }
 
 interface State {
@@ -61,18 +67,35 @@ class RootLayout extends React.Component<Props, State> {
 
     render() {
         const { collapsed } = this.state;
+        const { colorScheme, isSystemDefault, onToggleTheme } = this.props;
+        const isDark = colorScheme === 'dark';
+        const toggleTitle = isDark
+            ? (isSystemDefault ? '当前：跟随系统（深色），点击切换浅色' : '当前：深色模式，点击切换浅色')
+            : (isSystemDefault ? '当前：跟随系统（浅色），点击切换深色' : '当前：浅色模式，点击切换深色');
         return (
             <Router>
                 <Layout className="all-layout">
                     <Header className="header small-header">
-                        <h3 className="logo-text">Bililive-go</h3>
+                        <h3 className="logo-text" style={{ margin: 0 }}>Bililive-go</h3>
+                        <Tooltip title={toggleTitle} placement="bottomRight">
+                            <button
+                                type="button"
+                                className="theme-toggle-btn"
+                                onClick={onToggleTheme}
+                                aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
+                                aria-pressed={isDark}
+                            >
+                                {isDark ? <MoonOutlined /> : <SunOutlined />}
+                                <span>{isDark ? '深色' : '浅色'}</span>
+                            </button>
+                        </Tooltip>
                     </Header>
                     <Layout>
                         <Sider
                             className="side-bar"
                             width={200}
                             collapsedWidth={60}
-                            style={{ background: '#fff' }}
+                            style={{ background: 'var(--surface-bg)' }}
                             trigger={null}
                             collapsible
                             collapsed={collapsed}
@@ -80,7 +103,7 @@ class RootLayout extends React.Component<Props, State> {
                             {/* 折叠按钮在顶部，与菜单图标对齐 */}
                             <div style={{
                                 padding: '12px 0',
-                                borderBottom: '1px solid #f0f0f0',
+                                borderBottom: '1px solid var(--border-subtle)',
                                 width: '100%'
                             }}>
                                 <Button
@@ -161,7 +184,7 @@ class RootLayout extends React.Component<Props, State> {
                             <Content
                                 className="inside-content-padding"
                                 style={{
-                                    background: '#fff',
+                                    background: 'var(--surface-bg)',
                                     margin: 0,
                                     minHeight: 280,
                                     overflow: "auto",

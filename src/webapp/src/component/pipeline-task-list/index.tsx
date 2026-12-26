@@ -526,7 +526,7 @@ class PipelineTaskList extends Component<object, PipelineTaskListState> {
                 <Paragraph
                   style={{
                     whiteSpace: 'pre-wrap',
-                    background: '#f5f5f5',
+                    background: 'var(--surface-muted)',
                     padding: 8,
                     borderRadius: 4,
                     fontSize: 12,
@@ -547,7 +547,7 @@ class PipelineTaskList extends Component<object, PipelineTaskListState> {
   // 渲染任务详情（展开行）
   renderTaskDetail = (task: PipelineTask) => {
     return (
-      <div style={{ padding: '16px 20px', background: '#fafafa' }}>
+      <div style={{ padding: '16px 20px', background: 'var(--surface-subtle)' }}>
         <Row gutter={[16, 16]}>
           <Col span={24}>
             {/* 阶段进度 */}
@@ -595,7 +595,7 @@ class PipelineTaskList extends Component<object, PipelineTaskListState> {
         {this.renderStageResults(task)}
 
         {/* 操作按钮 */}
-        <div style={{ marginTop: 16, borderTop: '1px solid #e8e8e8', paddingTop: 12 }}>
+        <div style={{ marginTop: 16, borderTop: '1px solid var(--border-color)', paddingTop: 12 }}>
           <Space>
             {task.status === 'running' && (
               <Button danger icon={<StopOutlined />} onClick={() => this.handleCancel(task.id)}>
