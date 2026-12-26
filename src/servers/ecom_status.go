@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gorilla/mux"
+
 	"github.com/bililive-go/bililive-go/src/instance"
 	"github.com/bililive-go/bililive-go/src/live"
 	dmdouyin "github.com/bililive-go/bililive-go/src/recorders/danmaku/douyin"
@@ -37,8 +39,21 @@ type EcomLiveStatus struct {
 	LastSampleTitles []string `json:"last_sample_titles,omitempty"`
 }
 
+// EcomProductsResponse returns the full product list cached/probed for a single Douyin room.
+type EcomProductsResponse struct {
+	LiveID     string                 `json:"live_id"`
+	Active     bool                   `json:"active"`
+	Total      int                    `json:"total"`
+	UpdatedAt  string                 `json:"updated_at"`
+	LastSeenAt string                 `json:"last_seen_at,omitempty"`
+	TopIndex   int                    `json:"top_index,omitempty"`
+	TopTitle   string                 `json:"top_title,omitempty"`
+	Products   []dmdouyin.EcomProduct `json:"products"`
+}
+
 type ecomStatusCacheEntry struct {
 	status    EcomLiveStatus
+	products  []dmdouyin.EcomProduct
 	fetchedAt time.Time
 }
 
@@ -53,12 +68,13 @@ func getLivesEcomStatus(w http.ResponseWriter, r *http.Request) {
 	force := r.URL.Query().Get("force") == "1" || r.URL.Query().Get("force") == "true"
 
 	type probeTarget struct {
-		liveObj live.Live
-		liveID  types.LiveID
-		webRid  string
-		cookie  string
-		prev    EcomLiveStatus
-		hasPrev bool
+		liveObj      live.Live
+		liveID       types.LiveID
+		webRid       string
+		cookie       string
+		prev         EcomLiveStatus
+		prevProducts []dmdouyin.EcomProduct
+		hasPrev      bool
 	}
 
 	result := make(map[string]EcomLiveStatus)
@@ -113,12 +129,13 @@ func getLivesEcomStatus(w http.ResponseWriter, r *http.Request) {
 		}
 
 		toProbe = append(toProbe, probeTarget{
-			liveObj: l,
-			liveID:  liveID,
-			webRid:  webRid,
-			cookie:  extractLiveCookies(l),
-			prev:    entry.status,
-			hasPrev: hasEntry,
+			liveObj:      l,
+			liveID:       liveID,
+			webRid:       webRid,
+			cookie:       extractLiveCookies(l),
+			prev:         entry.status,
+			prevProducts: entry.products,
+			hasPrev:      hasEntry,
 		})
 		return true
 	})
@@ -138,11 +155,12 @@ func getLivesEcomStatus(w http.ResponseWriter, r *http.Request) {
 				probeCtx, cancel := context.WithTimeout(ctx, ecomProbeRoomTimeout)
 				defer cancel()
 
-				st := probeSingleDouyinEcom(probeCtx, target.liveID, target.webRid, target.cookie, target.prev, target.hasPrev)
+				st, products := probeSingleDouyinEcom(probeCtx, target.liveID, target.webRid, target.cookie, target.prev, target.prevProducts, target.hasPrev)
 
 				ecomStatusCacheMu.Lock()
 				ecomStatusCache[target.liveID] = ecomStatusCacheEntry{
 					status:    st,
+					products:  products,
 					fetchedAt: time.Now(),
 				}
 				ecomStatusCacheMu.Unlock()
@@ -158,7 +176,91 @@ func getLivesEcomStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, result)
 }
 
-func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, cookie string, prev EcomLiveStatus, hasPrev bool) EcomLiveStatus {
+func getLiveEcomProducts(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	inst := instance.GetInstance(ctx)
+	id := types.LiveID(mux.Vars(r)["id"])
+	force := r.URL.Query().Get("force") == "1" || r.URL.Query().Get("force") == "true"
+	now := time.Now()
+
+	ecomStatusCacheMu.RLock()
+	entry, hasEntry := ecomStatusCache[id]
+	ecomStatusCacheMu.RUnlock()
+
+	if !force && hasEntry && now.Sub(entry.fetchedAt) < ecomStatusCacheTTL && len(entry.products) > 0 {
+		writeJSON(w, EcomProductsResponse{
+			LiveID:     string(id),
+			Active:     entry.status.Active,
+			Total:      entry.status.Total,
+			UpdatedAt:  entry.status.UpdatedAt,
+			LastSeenAt: entry.status.LastSeenAt,
+			TopIndex:   entry.status.TopIndex,
+			TopTitle:   entry.status.TopTitle,
+			Products:   entry.products,
+		})
+		return
+	}
+
+	resp := EcomProductsResponse{
+		LiveID:    string(id),
+		Active:    false,
+		Total:     0,
+		UpdatedAt: now.Format(time.RFC3339),
+		Products:  []dmdouyin.EcomProduct{},
+	}
+
+	if l, ok := inst.Lives.Get(id); ok && l != nil && l.GetPlatformCNName() == "抖音" {
+		if info := parseInfo(ctx, l); info != nil && info.Status {
+			webRid := extractDanmakuRoomID(l, "抖音")
+			if webRid != "" {
+				probeCtx, cancel := context.WithTimeout(ctx, ecomProbeRoomTimeout)
+				defer cancel()
+
+				st, products := probeSingleDouyinEcom(probeCtx, id, webRid, extractLiveCookies(l), entry.status, entry.products, hasEntry)
+				ecomStatusCacheMu.Lock()
+				ecomStatusCache[id] = ecomStatusCacheEntry{
+					status:    st,
+					products:  products,
+					fetchedAt: time.Now(),
+				}
+				ecomStatusCacheMu.Unlock()
+
+				if products == nil {
+					products = []dmdouyin.EcomProduct{}
+				}
+				resp = EcomProductsResponse{
+					LiveID:     string(id),
+					Active:     st.Active,
+					Total:      st.Total,
+					UpdatedAt:  st.UpdatedAt,
+					LastSeenAt: st.LastSeenAt,
+					TopIndex:   st.TopIndex,
+					TopTitle:   st.TopTitle,
+					Products:   products,
+				}
+				writeJSON(w, resp)
+				return
+			}
+		}
+	}
+
+	if hasEntry {
+		products := entry.products
+		if products == nil {
+			products = []dmdouyin.EcomProduct{}
+		}
+		resp.Active = false
+		resp.Total = entry.status.LastTotal
+		resp.LastSeenAt = entry.status.LastSeenAt
+		resp.TopIndex = entry.status.LastTopIndex
+		resp.TopTitle = entry.status.LastTopTitle
+		resp.Products = products
+	}
+
+	writeJSON(w, resp)
+}
+
+func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, cookie string, prev EcomLiveStatus, prevProducts []dmdouyin.EcomProduct, hasPrev bool) (EcomLiveStatus, []dmdouyin.EcomProduct) {
 	nowStr := time.Now().Format(time.RFC3339)
 	st := EcomLiveStatus{
 		LiveID:    string(liveID),
@@ -174,13 +276,14 @@ func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, coo
 		st.LastSellPoint = prev.LastSellPoint
 		st.LastSampleTitles = prev.LastSampleTitles
 	}
+	products := prevProducts
 
 	meta, err := dmdouyin.FetchEcomRoomMeta(ctx, webRid, cookie)
 	if err != nil || meta == nil {
-		return st
+		return st, products
 	}
 	if !meta.HasCommerceGoods && meta.CartTotal <= 0 {
-		return st
+		return st, products
 	}
 
 	st.Active = true
@@ -196,6 +299,10 @@ func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, coo
 				st.Total = len(snap.Products)
 			}
 			st.LastTotal = st.Total
+
+			if len(snap.Products) > 0 {
+				products = snap.Products
+			}
 
 			if snap.TopPromotion != nil {
 				st.TopIndex = snap.TopPromotion.Index
@@ -225,5 +332,5 @@ func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, coo
 		}
 	}
 
-	return st
+	return st, products
 }

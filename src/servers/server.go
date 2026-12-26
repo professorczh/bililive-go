@@ -86,6 +86,7 @@ func initMux(ctx context.Context) *mux.Router {
 	apiRoute.HandleFunc("/lives", addLives).Methods("POST")
 	apiRoute.HandleFunc("/lives/batch", batchAddLives).Methods("POST")
 	apiRoute.HandleFunc("/lives/ecom", getLivesEcomStatus).Methods("GET") // 抖音小黄车实时与历史状态
+	apiRoute.HandleFunc("/lives/ecom/{id}/products", getLiveEcomProducts).Methods("GET") // 单房小黄车全量商品列表
 	apiRoute.HandleFunc("/lives/{id}", getLive).Methods("GET")
 	apiRoute.HandleFunc("/lives/{id}", removeLive).Methods("DELETE")
 	apiRoute.HandleFunc("/lives/{id}/logs", getLiveLogs).Methods("GET")
