@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"errors"
 
 	"github.com/sirupsen/logrus"
 
@@ -73,6 +74,10 @@ type DouyinDanmakuRecorder struct {
 	hostRec    *GuestRecord
 	guestMap   map[string]*GuestRecord
 	talkState  map[string]*talkOpenState
+
+	ecomTracker   *douyin.EcomTracker
+	ecomCancel    context.CancelFunc
+	ecomRefreshCh chan struct{}
 }
 
 // NewDouyinDanmakuRecorder 创建抖音弹幕录制器
@@ -123,8 +128,14 @@ func (r *DouyinDanmakuRecorder) Start(ctx context.Context) error {
 		return err
 	}
 
+	r.ecomTracker = douyin.NewEcomTracker(r.startAt, r.roomID)
+	r.ecomRefreshCh = make(chan struct{}, 1)
+	ecomCtx, ecomCancel := context.WithCancel(ctx)
+	r.ecomCancel = ecomCancel
+	go r.runEcomMonitor(ecomCtx)
+
 	r.running = true
-	r.logger.Info("抖音弹幕录制已启动（监听弹幕、点赞与连麦嘉宾数据）")
+	r.logger.Info("抖音弹幕录制已启动（监听弹幕、点赞、连麦嘉宾与小黄车电商数据）")
 
 	return nil
 }
@@ -132,6 +143,10 @@ func (r *DouyinDanmakuRecorder) Start(ctx context.Context) error {
 // Stop 停止弹幕录制
 func (r *DouyinDanmakuRecorder) Stop() {
 	w := r.stopBase()
+	if r.ecomCancel != nil {
+		r.ecomCancel()
+		r.ecomCancel = nil
+	}
 	c := r.client
 	r.client = nil
 	if c != nil {
@@ -142,11 +157,20 @@ func (r *DouyinDanmakuRecorder) Stop() {
 	}
 	r.saveHeatFile()
 	r.saveGuestsFile()
+	r.saveEcomFile()
 	r.logger.Infof("抖音弹幕录制已停止，共录制 %d 条弹幕", r.GetCount())
 }
 
-// onRawMessage parses LinkMic sync snapshots and SEI speaking states.
+// onRawMessage parses LinkMic sync snapshots, SEI speaking states, and e-commerce pushes.
 func (r *DouyinDanmakuRecorder) onRawMessage(method string, payload []byte) {
+	if r.ecomTracker != nil && douyin.IsEcomWSSMethod(method) {
+		if r.ecomTracker.RecordWSSEvent(time.Now(), method, payload) && r.ecomRefreshCh != nil {
+			select {
+			case r.ecomRefreshCh <- struct{}{}:
+			default:
+			}
+		}
+	}
 	switch method {
 	case "WebcastRoomDataSyncMessage":
 		snap := douyin.ParseRoomLinkMicSync(payload)
@@ -159,6 +183,113 @@ func (r *DouyinDanmakuRecorder) onRawMessage(method string, payload []byte) {
 			r.recordSEIGrids(time.Now(), sei)
 		}
 	}
+}
+
+func (r *DouyinDanmakuRecorder) runEcomMonitor(ctx context.Context) {
+	var meta *douyin.EcomRoomMeta
+	for attempt := 1; attempt <= 3; attempt++ {
+		if ctx.Err() != nil {
+			return
+		}
+		m, err := douyin.FetchEcomRoomMeta(ctx, r.roomID, r.cookies)
+		if err == nil && m != nil {
+			meta = m
+			r.ecomTracker.SetRoomMeta(meta)
+			break
+		}
+		if err != nil {
+			r.logger.WithError(err).Debugf("获取抖音小黄车房间元数据失败 (第 %d/3 次)", attempt)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Duration(attempt*3) * time.Second):
+		}
+	}
+	if meta == nil {
+		return
+	}
+	if strings.TrimSpace(r.cookies) == "" {
+		r.logger.Debug("未配置抖音 Cookie，仅监听小黄车 WSS 电商事件")
+		return
+	}
+
+	const (
+		pollInterval = 60 * time.Second
+		minCooldown  = 5 * time.Second
+	)
+	var lastFetch time.Time
+	doPoll := func() bool {
+		if ctx.Err() != nil {
+			return false
+		}
+		lastFetch = time.Now()
+		snap, err := douyin.FetchEcomPromotions(ctx, meta, r.roomID, r.cookies)
+		if err != nil {
+			if errors.Is(err, douyin.ErrEcomAuthRequired) {
+				r.logger.WithError(err).Warn("抖音小黄车接口需要登录 Cookie，已停止 HTTP 轮询（保留 WSS 电商事件监听）")
+				return false
+			}
+			r.logger.WithError(err).Debug("轮询抖音小黄车商品失败")
+			return true
+		}
+		r.ecomTracker.ApplySnapshot(snap.FetchedAt, snap)
+		return true
+	}
+
+	// Poll immediately, then keep polling every 60s even when cart is initially closed
+	// so repeated mid-stream cart open/close cycles are captured.
+	if !doPoll() {
+		return
+	}
+
+	ticker := time.NewTicker(pollInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if !doPoll() {
+				return
+			}
+		case <-r.ecomRefreshCh:
+			wait := minCooldown - time.Since(lastFetch)
+			if wait > 0 {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(wait):
+				}
+			}
+			if !doPoll() {
+				return
+			}
+		}
+	}
+}
+
+func (r *DouyinDanmakuRecorder) saveEcomFile() {
+	if r.ecomTracker == nil {
+		return
+	}
+	sidecar := r.ecomTracker.BuildSidecar(time.Now())
+	if sidecar == nil {
+		return
+	}
+	outPath := strings.TrimSuffix(r.outputFile, filepath.Ext(r.outputFile)) + "_ecom.json"
+	data, err := json.MarshalIndent(sidecar, "", "  ")
+	if err != nil {
+		r.logger.WithError(err).Warn("序列化 _ecom.json 失败")
+		return
+	}
+	if err := os.WriteFile(outPath, data, 0644); err != nil {
+		r.logger.WithError(err).Warnf("保存小黄车电商数据失败: %s", outPath)
+		return
+	}
+	r.logger.Infof("已保存小黄车电商数据: %s (商品 %d 件, 开车 %d 次, 关车 %d 次, 购买提示 %d 次)",
+		outPath, len(sidecar.Products), sidecar.CartOpenCount, sidecar.CartCloseCount, sidecar.BuyNoticeCount)
 }
 
 func (r *DouyinDanmakuRecorder) recordLinkMicSnapshot(now time.Time, snap *douyin.LinkMicSyncSnapshot) {
