@@ -55,10 +55,13 @@
 
 ## 三、自研待办与后期规划关注项
 
-1. **快手实时弹幕接入**
-   - 现状：上游无快手弹幕实现；本地仓库已留存早期原型 `tools/analyzer/ks_danmaku_client.py`。
-   - 触发时机：等有快手开播场次时，抓包确认最新 `websocketinfo` 与 Protobuf 协议后评估接入 `src/servers/danmaku_stream.go`。
+1. **快手实时弹幕接入（✅ 已于 2026-12-26 完成上线）**
+   - 实现：`src/recorders/danmaku/kuaishou/` + `src/recorders/danmaku/kuaishou_recorder.go`，已接入 `src/recorders/recorder.go`（`.ass` 录制）与 `src/servers/danmaku_stream.go`（`/api/lives/{id}/danmaku/stream` SSE 实时弹幕）。
+   - 协议要点：`/live_api/liveroom/websocketinfo?caver=2&liveStreamId=...` 需携带 Cookie 与 `kww`（取自 `kwfv1`），切勿在无 `kww` 时单独发送 `Origin`（否则返回 `result: 2`）。
 2. **微博监控与 Cookie 维护**
    - 上游无任何微博相关提交，完全由本地自研（`src/live/weibo/` + `tools/weibo_watcher/weibo_watcher.py`）维护。
 3. **跨平台 `match_recorder.py` 防重录与 `1.254` 联动**
    - 已于 2026-12-26 在 `1.6` 的 `match_recorder.py` 增加 `_is_bililive_recording` 互斥保护与 `_starting` 并发去重，并修复 `proc.stdin.write("q\n")` 文本管道 bug。
+4. **抖音小黄车 / 商品弹出链接监控**
+   - 现状：技术上可通过弹幕同通道 Protobuf 电商事件（实时讲解卡/上下架）+ 橱窗列表 HTTP 接口（全量商品与链接）实现；当前无在播带货场次。
+   - 触发时机：下次董路/团队抖音开播挂小黄车时实流抓包验证消息帧与签名字段。

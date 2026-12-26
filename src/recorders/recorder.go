@@ -276,6 +276,7 @@ var (
 	_ danmakuRecorder = (*danmaku.DanmakuRecorder)(nil)
 	_ danmakuRecorder = (*danmaku.DouyinDanmakuRecorder)(nil)
 	_ danmakuRecorder = (*danmaku.DouyuDanmakuRecorder)(nil)
+	_ danmakuRecorder = (*danmaku.KuaishouDanmakuRecorder)(nil)
 )
 
 // pipelineSharedState 封装可在分段重启时共享的 Pipeline 状态
@@ -780,6 +781,11 @@ func (r *recorder) tryRecord(ctx context.Context) {
 				func(rid, cookies, assFile string, cfg configs.DanmakuConfig, logger *logrus.Entry) danmakuRecorder {
 					return danmaku.NewDouyuDanmakuRecorder(rid, cookies, assFile, cfg, logger)
 				})
+		case "快手":
+			r.startDanmakuRecorder(ctx, fileName, "快手", resolvedConfig,
+				func(rid, cookies, assFile string, cfg configs.DanmakuConfig, logger *logrus.Entry) danmakuRecorder {
+					return danmaku.NewKuaishouDanmakuRecorder(rid, cookies, assFile, cfg, logger)
+				})
 		}
 	} else {
 		// 弹幕未启用，清理旧的录制器
@@ -1009,6 +1015,8 @@ func (r *recorder) startDanmakuRecorder(ctx context.Context, fileName, platform 
 		roomID = extractDouyinRoomID(r.Live)
 	case "斗鱼":
 		roomID = extractDouyuRoomID(r.Live)
+	case "快手":
+		roomID = extractKuaishouRoomID(r.Live)
 	}
 
 	if roomID == "" {
@@ -2248,4 +2256,17 @@ func extractDouyuRoomID(l live.Live) string {
 		return ""
 	}
 	return strings.Trim(u.Path, "/")
+}
+
+func extractKuaishouRoomID(l live.Live) string {
+	u, err := url.Parse(l.GetRawUrl())
+	if err != nil {
+		return ""
+	}
+	p := strings.Trim(u.Path, "/")
+	p = strings.TrimPrefix(p, "u/")
+	if idx := strings.IndexByte(p, '/'); idx >= 0 {
+		p = p[:idx]
+	}
+	return p
 }

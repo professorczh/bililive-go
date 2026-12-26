@@ -21,6 +21,7 @@ import (
 	dmbili "github.com/bililive-go/bililive-go/src/recorders/danmaku/bilibili"
 	dmdouyin "github.com/bililive-go/bililive-go/src/recorders/danmaku/douyin"
 	dmdouyu "github.com/bililive-go/bililive-go/src/recorders/danmaku/douyu"
+	dmkuaishou "github.com/bililive-go/bililive-go/src/recorders/danmaku/kuaishou"
 	"github.com/bililive-go/bililive-go/src/types"
 )
 
@@ -209,7 +210,7 @@ func (r *danmakuRelay) unsubscribe(sess *danmakuRoomSession, ch chan danmakuStre
 
 func isDanmakuStreamSupported(platform string) bool {
 	switch platform {
-	case "抖音", "哔哩哔哩", "斗鱼":
+	case "抖音", "哔哩哔哩", "斗鱼", "快手":
 		return true
 	default:
 		return false
@@ -278,6 +279,17 @@ func extractDanmakuRoomID(l live.Live, platform string) string {
 			return ""
 		}
 		return strings.Trim(u.Path, "/")
+	case "快手":
+		u, err := url.Parse(l.GetRawUrl())
+		if err != nil {
+			return ""
+		}
+		p := strings.Trim(u.Path, "/")
+		p = strings.TrimPrefix(p, "u/")
+		if idx := strings.IndexByte(p, '/'); idx >= 0 {
+			p = p[:idx]
+		}
+		return p
 	default:
 		return ""
 	}
@@ -380,6 +392,32 @@ func startDanmakuRoomSession(liveObj live.Live, platform, roomID string) (*danma
 			roomID,
 			cookies,
 			func(user, content string, _ int) {
+				sess.publish(danmakuStreamEvent{
+					Type:    "danmaku",
+					User:    user,
+					Content: content,
+				})
+			},
+			func(user, giftName string, num int) {
+				sess.publish(danmakuStreamEvent{
+					Type:    "gift",
+					User:    user,
+					Content: fmt.Sprintf("赠送 %s x%d", giftName, num),
+				})
+			},
+			logger,
+		)
+		if err := c.Start(sessCtx); err != nil {
+			cancel()
+			return nil, err
+		}
+		sess.stopClient = c.Stop
+
+	case "快手":
+		c := dmkuaishou.NewKuaishouClient(
+			roomID,
+			cookies,
+			func(user, content string) {
 				sess.publish(danmakuStreamEvent{
 					Type:    "danmaku",
 					User:    user,
