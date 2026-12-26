@@ -37,6 +37,9 @@ type EcomLiveStatus struct {
 	LastTopTitle     string   `json:"last_top_title,omitempty"`
 	LastSellPoint    string   `json:"last_sell_point,omitempty"`
 	LastSampleTitles []string `json:"last_sample_titles,omitempty"`
+	OnlineCount      int64    `json:"online_count,omitempty"`
+	OnlineCountStr   string   `json:"online_count_str,omitempty"`
+	LikeCount        int64    `json:"like_count,omitempty"`
 }
 
 // EcomProductsResponse returns the full product list cached/probed for a single Douyin room.
@@ -282,6 +285,9 @@ func probeSingleDouyinEcom(ctx context.Context, liveID types.LiveID, webRid, coo
 	if err != nil || meta == nil {
 		return st, products
 	}
+	st.OnlineCount = meta.OnlineCount
+	st.OnlineCountStr = meta.OnlineCountStr
+	st.LikeCount = meta.LikeCount
 	if !meta.HasCommerceGoods && meta.CartTotal <= 0 {
 		return st, products
 	}

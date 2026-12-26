@@ -121,7 +121,7 @@ func TestEcomTrackerNonCommerceRoom(t *testing.T) {
 }
 
 func TestParseEcomRoomMetaFromHTML(t *testing.T) {
-	activeHTML := []byte(`...\"roomId\":\"7723559984935717673\",\"has_commerce_goods\":true,\"anchor\":{\"id_str\":\"84498804002\",\"sec_uid\":\"MS4wLjABAAAA7VF2m_P9JxVjpALOhN4UaOBOo1DazEQACiM70yJ75jo\",\"nickname\":\"董路\"},\"room_cart\":{\"contain_cart\":true,\"total\":140,\"flash_total\":0,\"cart_icon\":\"\",\"show_cart\":1}...`)
+	activeHTML := []byte(`...\"roomId\":\"7723559984935717673\",\"stats\":{\"total_user_desp\":\"\",\"like_count\":0,\"total_user_str\":\"10万+\",\"user_count_str\":\"8487\"},\"has_commerce_goods\":true,\"like_count\":355498,\"stats\":{\"is_hidden\":false,\"display_short\":\"8487\",\"display_long\":\"8487在线观众\",\"display_value\":8487},\"anchor\":{\"id_str\":\"84498804002\",\"sec_uid\":\"MS4wLjABAAAA7VF2m_P9JxVjpALOhN4UaOBOo1DazEQACiM70yJ75jo\",\"nickname\":\"董路\"},\"room_cart\":{\"contain_cart\":true,\"total\":140,\"flash_total\":0,\"cart_icon\":\"\",\"show_cart\":1}...`)
 	meta, err := parseEcomRoomMetaFromHTML(activeHTML)
 	if err != nil {
 		t.Fatalf("unexpected error for activeHTML: %v", err)
@@ -131,6 +131,9 @@ func TestParseEcomRoomMetaFromHTML(t *testing.T) {
 	}
 	if !meta.HasCommerceGoods || meta.CartTotal != 140 {
 		t.Fatalf("expected HasCommerceGoods=true CartTotal=140, got %+v", meta)
+	}
+	if meta.OnlineCount != 8487 || meta.OnlineCountStr != "8487" || meta.LikeCount != 355498 {
+		t.Fatalf("expected OnlineCount=8487 OnlineCountStr=8487 LikeCount=355498, got %+v", meta)
 	}
 
 	inactiveHTML := []byte(`...\"roomId\":\"7723567071912659775\",\"has_commerce_goods\":true,\"anchor\":{\"id_str\":\"97813569599\",\"sec_uid\":\"MS4wLjABAAAAAa1mIJqscaJ3lL7mAneRaUGrl6TOF2KxM2eWd9t6q7k\",\"nickname\":\"足球小将金星辰\"},\"room_cart\":{\"contain_cart\":false,\"total\":0,\"flash_total\":0,\"cart_icon\":\"\",\"show_cart\":0}...`)

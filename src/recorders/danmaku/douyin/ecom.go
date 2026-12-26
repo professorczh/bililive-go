@@ -38,6 +38,9 @@ type EcomRoomMeta struct {
 	SecAuthorID      string `json:"sec_author_id"`
 	HasCommerceGoods bool   `json:"has_commerce_goods"`
 	CartTotal        int    `json:"cart_total"`
+	OnlineCount      int64  `json:"online_count,omitempty"`
+	OnlineCountStr   string `json:"online_count_str,omitempty"`
+	LikeCount        int64  `json:"like_count,omitempty"`
 }
 
 // EcomProduct represents a single product inside the Douyin live shopping cart (小黄车).
@@ -124,13 +127,16 @@ func ecomProductKey(p EcomProduct) string {
 }
 
 var (
-	reHTMLRoomID        = regexp.MustCompile(`roomId\\?":\\?"(\d+)\\?"`)
-	reHTMLAnchorBlock   = regexp.MustCompile(`anchor\\?":\{[^\}]{0,600}`)
-	reHTMLIDStr         = regexp.MustCompile(`id_str\\?":\\?"(\d+)\\?"`)
-	reHTMLSecUID        = regexp.MustCompile(`sec_uid\\?":\\?"([A-Za-z0-9_-]+)\\?"`)
-	reHTMLRoomCartBlock = regexp.MustCompile(`room_cart\\?":\{([^\}]{0,300})\}`)
-	reHTMLContainCart   = regexp.MustCompile(`contain_cart\\?":(true|false)`)
-	reHTMLCartTotal     = regexp.MustCompile(`(?:^|[,{])\\?"total\\?":(\d+)`)
+	reHTMLRoomID           = regexp.MustCompile(`roomId\\?":\\?"(\d+)\\?"`)
+	reHTMLAnchorBlock      = regexp.MustCompile(`anchor\\?":\{[^\}]{0,600}`)
+	reHTMLIDStr            = regexp.MustCompile(`id_str\\?":\\?"(\d+)\\?"`)
+	reHTMLSecUID           = regexp.MustCompile(`sec_uid\\?":\\?"([A-Za-z0-9_-]+)\\?"`)
+	reHTMLRoomCartBlock    = regexp.MustCompile(`room_cart\\?":\{([^\}]{0,300})\}`)
+	reHTMLContainCart      = regexp.MustCompile(`contain_cart\\?":(true|false)`)
+	reHTMLCartTotal        = regexp.MustCompile(`(?:^|[,{])\\?"total\\?":(\d+)`)
+	reHTMLOnlineDisplayVal = regexp.MustCompile(`display_long\\?":\\?"[^"\\]*在线观众[^"\\]*\\?",\\?"display_value\\?":(\d+)`)
+	reHTMLUserCountStr     = regexp.MustCompile(`user_count_str\\?":\\?"([^"\\]+)\\?"`)
+	reHTMLLikeCount        = regexp.MustCompile(`like_count\\?":(\d+)`)
 )
 
 func parseEcomRoomMetaFromHTML(body []byte) (*EcomRoomMeta, error) {
@@ -168,12 +174,44 @@ func parseEcomRoomMetaFromHTML(body []byte) (*EcomRoomMeta, error) {
 		}
 	}
 
+	var onlineCount int64
+	if m := reHTMLOnlineDisplayVal.FindSubmatch(body); len(m) >= 2 {
+		if v, err := strconv.ParseInt(string(m[1]), 10, 64); err == nil && v > 0 {
+			onlineCount = v
+		}
+	}
+	var onlineCountStr string
+	if matches := reHTMLUserCountStr.FindAllSubmatch(body, -1); len(matches) > 0 {
+		last := string(matches[len(matches)-1][1])
+		onlineCountStr = last
+		if onlineCount == 0 {
+			if v, err := strconv.ParseInt(last, 10, 64); err == nil && v > 0 {
+				onlineCount = v
+			}
+		}
+	}
+	if onlineCount > 0 && onlineCountStr == "" {
+		onlineCountStr = strconv.FormatInt(onlineCount, 10)
+	}
+
+	var likeCount int64
+	for _, m := range reHTMLLikeCount.FindAllSubmatch(body, -1) {
+		if len(m) >= 2 {
+			if v, err := strconv.ParseInt(string(m[1]), 10, 64); err == nil && v > likeCount {
+				likeCount = v
+			}
+		}
+	}
+
 	return &EcomRoomMeta{
 		RoomID:           roomID,
 		AuthorID:         authorID,
 		SecAuthorID:      secAuthorID,
 		HasCommerceGoods: containCart || cartTotal > 0,
 		CartTotal:        cartTotal,
+		OnlineCount:      onlineCount,
+		OnlineCountStr:   onlineCountStr,
+		LikeCount:        likeCount,
 	}, nil
 }
 
