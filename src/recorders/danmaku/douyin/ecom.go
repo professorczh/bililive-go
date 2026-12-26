@@ -8,7 +8,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -121,11 +123,102 @@ func ecomProductKey(p EcomProduct) string {
 	return p.ProductID
 }
 
-// FetchEcomRoomMeta queries web/enter for room_id, author_id, sec_author_id and cart status.
+var (
+	reHTMLRoomID        = regexp.MustCompile(`roomId\\?":\\?"(\d+)\\?"`)
+	reHTMLAnchorBlock   = regexp.MustCompile(`anchor\\?":\{[^\}]{0,600}`)
+	reHTMLIDStr         = regexp.MustCompile(`id_str\\?":\\?"(\d+)\\?"`)
+	reHTMLSecUID        = regexp.MustCompile(`sec_uid\\?":\\?"([A-Za-z0-9_-]+)\\?"`)
+	reHTMLRoomCartBlock = regexp.MustCompile(`room_cart\\?":\{([^\}]{0,300})\}`)
+	reHTMLContainCart   = regexp.MustCompile(`contain_cart\\?":(true|false)`)
+	reHTMLCartTotal     = regexp.MustCompile(`(?:^|[,{])\\?"total\\?":(\d+)`)
+)
+
+func parseEcomRoomMetaFromHTML(body []byte) (*EcomRoomMeta, error) {
+	var roomID string
+	if m := reHTMLRoomID.FindSubmatch(body); len(m) >= 2 {
+		roomID = string(m[1])
+	} else if m2 := reRoomID2.FindSubmatch(body); len(m2) >= 2 {
+		roomID = string(m2[1])
+	}
+	if roomID == "" || roomID == "0" {
+		return nil, errors.New("room html missing roomId")
+	}
+
+	var authorID, secAuthorID string
+	if block := reHTMLAnchorBlock.Find(body); len(block) > 0 {
+		if m := reHTMLIDStr.FindSubmatch(block); len(m) >= 2 {
+			authorID = string(m[1])
+		}
+		if m := reHTMLSecUID.FindSubmatch(block); len(m) >= 2 {
+			secAuthorID = string(m[1])
+		}
+	}
+
+	var containCart bool
+	var cartTotal int
+	if m := reHTMLRoomCartBlock.FindSubmatch(body); len(m) >= 2 {
+		cartBlock := m[1]
+		if cm := reHTMLContainCart.FindSubmatch(cartBlock); len(cm) >= 2 && string(cm[1]) == "true" {
+			containCart = true
+		}
+		if tm := reHTMLCartTotal.FindSubmatch(cartBlock); len(tm) >= 2 {
+			if v, err := strconv.Atoi(string(tm[1])); err == nil {
+				cartTotal = v
+			}
+		}
+	}
+
+	return &EcomRoomMeta{
+		RoomID:           roomID,
+		AuthorID:         authorID,
+		SecAuthorID:      secAuthorID,
+		HasCommerceGoods: containCart || cartTotal > 0,
+		CartTotal:        cartTotal,
+	}, nil
+}
+
+func fetchEcomRoomMetaFromHTML(ctx context.Context, webRid, cookies string) (*EcomRoomMeta, error) {
+	u := "https://live.douyin.com/" + webRid
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Cookie", strings.TrimSpace(cookies))
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("room html HTTP %d", resp.StatusCode)
+	}
+	return parseEcomRoomMetaFromHTML(body)
+}
+
+// FetchEcomRoomMeta fetches room_id, author_id, sec_author_id and cart status.
+// Prefers SSR room HTML when cookies are present (web/enter may return empty 200),
+// and falls back to web/enter otherwise.
 func FetchEcomRoomMeta(ctx context.Context, webRid, cookies string) (*EcomRoomMeta, error) {
 	if !isNumericRoomID(webRid) {
 		return nil, fmt.Errorf("non-numeric web_rid: %q", webRid)
 	}
+	if strings.TrimSpace(cookies) != "" {
+		if meta, err := fetchEcomRoomMetaFromHTML(ctx, webRid, cookies); err == nil && meta != nil {
+			return meta, nil
+		}
+	}
+	return fetchEcomRoomMetaFromWebEnter(ctx, webRid, cookies)
+}
+
+func fetchEcomRoomMetaFromWebEnter(ctx context.Context, webRid, cookies string) (*EcomRoomMeta, error) {
 
 	cookieVal := strings.TrimSpace(cookies)
 	ttwid := getTtwidFromCookies(cookieVal)

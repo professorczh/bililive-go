@@ -15,7 +15,7 @@ import (
 
 const (
 	ecomStatusCacheTTL   = 30 * time.Second
-	ecomProbeRoomTimeout = 6 * time.Second
+	ecomProbeRoomTimeout = 12 * time.Second
 	ecomMaxSampleTitles  = 4
 )
 

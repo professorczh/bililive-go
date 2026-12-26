@@ -120,6 +120,29 @@ func TestEcomTrackerNonCommerceRoom(t *testing.T) {
 	}
 }
 
+func TestParseEcomRoomMetaFromHTML(t *testing.T) {
+	activeHTML := []byte(`...\"roomId\":\"7723559984935717673\",\"has_commerce_goods\":true,\"anchor\":{\"id_str\":\"84498804002\",\"sec_uid\":\"MS4wLjABAAAA7VF2m_P9JxVjpALOhN4UaOBOo1DazEQACiM70yJ75jo\",\"nickname\":\"董路\"},\"room_cart\":{\"contain_cart\":true,\"total\":140,\"flash_total\":0,\"cart_icon\":\"\",\"show_cart\":1}...`)
+	meta, err := parseEcomRoomMetaFromHTML(activeHTML)
+	if err != nil {
+		t.Fatalf("unexpected error for activeHTML: %v", err)
+	}
+	if meta.RoomID != "7723559984935717673" || meta.AuthorID != "84498804002" || meta.SecAuthorID != "MS4wLjABAAAA7VF2m_P9JxVjpALOhN4UaOBOo1DazEQACiM70yJ75jo" {
+		t.Fatalf("unexpected identifiers: %+v", meta)
+	}
+	if !meta.HasCommerceGoods || meta.CartTotal != 140 {
+		t.Fatalf("expected HasCommerceGoods=true CartTotal=140, got %+v", meta)
+	}
+
+	inactiveHTML := []byte(`...\"roomId\":\"7723567071912659775\",\"has_commerce_goods\":true,\"anchor\":{\"id_str\":\"97813569599\",\"sec_uid\":\"MS4wLjABAAAAAa1mIJqscaJ3lL7mAneRaUGrl6TOF2KxM2eWd9t6q7k\",\"nickname\":\"足球小将金星辰\"},\"room_cart\":{\"contain_cart\":false,\"total\":0,\"flash_total\":0,\"cart_icon\":\"\",\"show_cart\":0}...`)
+	meta2, err := parseEcomRoomMetaFromHTML(inactiveHTML)
+	if err != nil {
+		t.Fatalf("unexpected error for inactiveHTML: %v", err)
+	}
+	if meta2.HasCommerceGoods || meta2.CartTotal != 0 {
+		t.Fatalf("expected HasCommerceGoods=false CartTotal=0 even when has_commerce_goods is true elsewhere, got %+v", meta2)
+	}
+}
+
 func TestExtractEcomWSSSummary(t *testing.T) {
 	payload := append([]byte{}, pbStr(1, "用户A")...)
 	payload = append(payload, pbStr(2, "张三正在去买小黄鸭蛋卷")...)
